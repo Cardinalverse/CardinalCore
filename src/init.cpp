@@ -74,7 +74,9 @@ SEXP do_peaks_summary(
 	SEXP k, 
 	SEXP method, 
 	SEXP wlen, 
-	SEXP fmax);
+	SEXP fmax,
+	SEXP sizes,
+	SEXP num_threads);
 
 //// Streaming statistics
 //-----------------------
@@ -139,7 +141,7 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_peaks_prominences, 3),
 	CALLDEF(do_peaks_widths, 4),
 	CALLDEF(do_peaks_areas, 3),
-	CALLDEF(do_peaks_summary, 6),
+	CALLDEF(do_peaks_summary, 8),
 	// Streaming statistics
 	CALLDEF(do_merge_stats, 2),
 	CALLDEF(do_group_stats, 3),

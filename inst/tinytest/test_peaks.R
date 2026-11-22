@@ -61,3 +61,11 @@ a <- peaks_areas(y, x)
 expect_equal(w$width, 2 * sqrt(2 * log(2)), tolerance=1e-4)
 expect_equal(a$area, 1, tolerance=1e-4)
 
+set.seed(1L)
+ys <- replicate(3L, rlnorm(100L), simplify=FALSE)
+ps <- peaks_summary(unlist(ys), sizes=lengths(ys))
+snrs <- split(ps$snr, rep.int(1:3, ps$counts))
+expect_equal(snrs[[1L]], peaks_snrs(ys[[1L]])$snr)
+expect_equal(snrs[[2L]], peaks_snrs(ys[[2L]])$snr)
+expect_equal(snrs[[3L]], peaks_snrs(ys[[3L]])$snr)
+

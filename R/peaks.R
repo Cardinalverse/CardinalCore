@@ -40,17 +40,29 @@ peaks_areas <- function(y, x = seq_along(y), k = 5L)
 	.Call(C_do_peaks_areas, y, x, k)
 }
 
-peaks_summary <- function(y, x = seq_along(y), k = 5L, 
-	noise = c("DiffMAD", "SmoothSD", "SmoothMAD"), wlen = 0L, 
-	fmax = 0.5, ...)
+peaks_summary <- function(
+	y, x,
+	k = 5L, 
+	noise = c("DiffMAD", "SmoothSD", "SmoothMAD"), 
+	wlen = 0L, 
+	fmax = 0.5, 
+	sizes = length(y), 
+	num.threads= 0L)
 {
-	if ( is.unsorted(x) )
+	if ( missing(x) )
+		x <- unlist(lapply(sizes, seq_len))
+	if ( length(sizes) <= 1L && is.unsorted(x) )
 		stop("'x' must be sorted")
+	offset <- as.integer(cumsum(c(0L, sizes)))
+	xlen <- offset[length(offset)]
+	if ( xlen != length(x) )
+		stop("sum(sizes) [", xlen, "] and ",
+			"length(x) [", length(x), "] must be equal")
 	noise <- c("DiffMAD"=0L, "SmoothSD"=1L, "SmoothMAD"=2L)[match.arg(noise)]
 	k <- as.integer(min(max(3L, k), length(y)))
 	fmax <- as.double(min(max(fmax, 0), 1))
 	wlen <- as.integer(min(max(0L, wlen), length(y)))
-	.Call(C_do_peaks_summary, y, x, k, noise, wlen, fmax)
+	.Call(C_do_peaks_summary, y, x, k, noise, wlen, fmax, offset, num.threads)
 }
 
 #### Peak matching

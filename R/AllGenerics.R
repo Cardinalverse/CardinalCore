@@ -10,10 +10,10 @@ setGeneric("reduceBaseline",
 ## -----------------------
 setGeneric("peakPick", 
 	function(object, ...) standardGeneric("peakPick"))
-setGeneric("peakGroup", 
-	function(object, ...) standardGeneric("peakGroup"))
 setGeneric("peakAlign", 
 	function(object, ...) standardGeneric("peakAlign"))
+setGeneric("peakGroup", 
+	function(object, ...) standardGeneric("peakGroup"))
 setGeneric("peakMerge", 
 	function(object, ...) standardGeneric("peakMerge"))
 

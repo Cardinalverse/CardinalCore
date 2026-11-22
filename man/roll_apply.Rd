@@ -1,4 +1,4 @@
-\name{roll}
+\name{roll_apply}
 
 \alias{roll}
 \alias{roll_apply}

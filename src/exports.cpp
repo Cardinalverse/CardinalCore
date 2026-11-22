@@ -911,6 +911,8 @@ SEXP do_peaks_snrs(SEXP y, SEXP k, SEXP method, SEXP wlen)
 					static_cast<Noise>(Rf_asInteger(method)),
 					Rf_asInteger(wlen));
 			break;
+		default:
+			Rf_error("'y' must be integer or double");
 	}
 	add1(r_vec<int>(index));
 	add1(r_vec<int>(left_end));
@@ -958,6 +960,8 @@ SEXP do_peaks_prominences(SEXP y, SEXP k, SEXP wlen)
 					r_vec<double>(prominences),
 					Rf_asInteger(wlen));
 			break;
+		default:
+			Rf_error("'y' must be integer or double");
 	}
 	add1(r_vec<int>(index));
 	add1(r_vec<int>(left_base));
@@ -1010,7 +1014,10 @@ SEXP do_peaks_widths(SEXP y, SEXP x, SEXP k, SEXP fmax)
 							r_vec<double>(widths),
 							Rf_asReal(fmax));
 					break;
+				default:
+					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
 		case REALSXP:
 		{
@@ -1034,8 +1041,13 @@ SEXP do_peaks_widths(SEXP y, SEXP x, SEXP k, SEXP fmax)
 							r_vec<double>(widths),
 							Rf_asReal(fmax));
 					break;
+				default:
+					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
+		default:
+			Rf_error("'y' must be integer or double");
 	}
 	add1(r_vec<int>(index));
 	SEXP out = PROTECT(Rf_allocVector(VECSXP, 4));
@@ -1084,7 +1096,10 @@ SEXP do_peaks_areas(SEXP y, SEXP x, SEXP k)
 							r_vec<int>(right_end),
 							r_vec<double>(areas));
 					break;
+				default:
+					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
 		case REALSXP:
 		{
@@ -1106,8 +1121,13 @@ SEXP do_peaks_areas(SEXP y, SEXP x, SEXP k)
 							r_vec<int>(right_end),
 							r_vec<double>(areas));
 					break;
+				default:
+					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
+		default:
+			Rf_error("'y' must be integer or double");
 	}
 	add1(r_vec<int>(index));
 	add1(r_vec<int>(left_end));
@@ -1133,18 +1153,13 @@ SEXP do_peaks_summary(
 	SEXP k, 
 	SEXP method, 
 	SEXP wlen, 
-	SEXP fmax)
+	SEXP fmax,
+	SEXP offset,
+	SEXP num_threads)
 {
 	if ( LENGTH(y) != LENGTH(x) )
 		Rf_error("'y' and 'x' must have the same length");
-	int count = peaks_count(y, k);
-	SEXP index = PROTECT(Rf_allocVector(INTSXP, count));
-	SEXP snrs = PROTECT(Rf_allocVector(REALSXP, count));
-	SEXP maxs = PROTECT(Rf_allocVector(REALSXP, count));
-	SEXP sums = PROTECT(Rf_allocVector(REALSXP, count));
-	SEXP areas = PROTECT(Rf_allocVector(REALSXP, count));
-	SEXP widths = PROTECT(Rf_allocVector(REALSXP, count));
-	SEXP centroids = PROTECT(Rf_allocVector(REALSXP, count));
+	SEXP counts = PROTECT(Rf_allocVector(INTSXP, XLENGTH(offset) - 1));
 	switch(TYPEOF(y))
 	{
 		case INTSXP:
@@ -1152,77 +1167,173 @@ SEXP do_peaks_summary(
 			switch(TYPEOF(x))
 			{
 				case INTSXP:
-					peaks{r_vec<int>(y), r_vec<int>(x), Rf_asInteger(k)}
-						.summary_into(
-							r_vec<int>(index),
-							r_vec<double>(snrs),
-							r_vec<double>(maxs),
-							r_vec<double>(sums),
-							r_vec<double>(areas),
-							r_vec<double>(widths),
-							r_vec<double>(centroids),
-							static_cast<Noise>(Rf_asInteger(method)),
-							Rf_asInteger(wlen),
-							Rf_asReal(fmax));
+					compute(
+						peaks_counts{
+							r_vec<int>(counts),
+							r_vecs_pack<int,int>(y, offset),
+							r_vecs_pack<int,int>(x, offset),
+							Rf_asInteger(k)},
+						Rf_asInteger(num_threads));
 					break;
 				case REALSXP:
-					peaks{r_vec<int>(y), r_vec<double>(x), Rf_asInteger(k)}
-						.summary_into(
-							r_vec<int>(index),
-							r_vec<double>(snrs),
-							r_vec<double>(maxs),
-							r_vec<double>(sums),
-							r_vec<double>(areas),
-							r_vec<double>(widths),
-							r_vec<double>(centroids),
-							static_cast<Noise>(Rf_asInteger(method)),
-							Rf_asInteger(wlen),
-							Rf_asReal(fmax));
+					compute(
+						peaks_counts{
+							r_vec<int>(counts),
+							r_vecs_pack<int,int>(y, offset),
+							r_vecs_pack<double,int>(x, offset),
+							Rf_asInteger(k)},
+						Rf_asInteger(num_threads));
 					break;
 				default:
 					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
 		case REALSXP:
 		{
 			switch(TYPEOF(x))
 			{
 				case INTSXP:
-					peaks{r_vec<double>(y), r_vec<int>(x), Rf_asInteger(k)}
-						.summary_into(
-							r_vec<int>(index),
-							r_vec<double>(snrs),
-							r_vec<double>(maxs),
-							r_vec<double>(sums),
-							r_vec<double>(areas),
-							r_vec<double>(widths),
-							r_vec<double>(centroids),
-							static_cast<Noise>(Rf_asInteger(method)),
-							Rf_asInteger(wlen),
-							Rf_asReal(fmax));
+					compute(
+						peaks_counts{
+							r_vec<int>(counts),
+							r_vecs_pack<double,int>(y, offset),
+							r_vecs_pack<int,int>(x, offset),
+							Rf_asInteger(k)},
+						Rf_asInteger(num_threads));
 					break;
 				case REALSXP:
-					peaks{r_vec<double>(y), r_vec<double>(x), Rf_asInteger(k)}
-						.summary_into(
-							r_vec<int>(index),
-							r_vec<double>(snrs),
-							r_vec<double>(maxs),
-							r_vec<double>(sums),
-							r_vec<double>(areas),
-							r_vec<double>(widths),
-							r_vec<double>(centroids),
-							static_cast<Noise>(Rf_asInteger(method)),
-							Rf_asInteger(wlen),
-							Rf_asReal(fmax));
+					compute(
+						peaks_counts{
+							r_vec<int>(counts),
+							r_vecs_pack<double,int>(y, offset),
+							r_vecs_pack<double,int>(x, offset),
+							Rf_asInteger(k)},
+						Rf_asInteger(num_threads));
 					break;
 				default:
 					Rf_error("'x' must be integer or double");
 			}
+			break;
 		}
+		default:
+			Rf_error("'y' must be integer or double");
+	}
+	SEXP offsetOut = PROTECT(Rf_allocVector(INTSXP, 1 + XLENGTH(counts)));
+	int * poffsetOut = INTEGER(offsetOut);
+	int * pcounts = INTEGER(counts);
+	for ( ptrdiff_t i = 0; i < XLENGTH(offsetOut); ++i ) {
+		if ( i == 0 )
+			poffsetOut[i] = 0;
+		else
+			poffsetOut[i] = poffsetOut[i - 1] + pcounts[i - 1];
+	}
+	ptrdiff_t xlen = poffsetOut[XLENGTH(counts)];
+	SEXP index = PROTECT(Rf_allocVector(INTSXP, xlen));
+	SEXP snrs = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP maxs = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP sums = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP areas = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP widths = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP centroids = PROTECT(Rf_allocVector(REALSXP, xlen));
+	switch(TYPEOF(y))
+	{
+		case INTSXP:
+		{
+			switch(TYPEOF(x))
+			{
+				case INTSXP:
+					compute(
+						peaks_summaries{
+							r_vecs_pack<int,int>(index, offsetOut),
+							r_vecs_pack<double,int>(snrs, offsetOut),
+							r_vecs_pack<double,int>(maxs, offsetOut),
+							r_vecs_pack<double,int>(sums, offsetOut),
+							r_vecs_pack<double,int>(areas, offsetOut),
+							r_vecs_pack<double,int>(widths, offsetOut),
+							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(y, offset),
+							r_vecs_pack<int,int>(x, offset),
+							Rf_asInteger(k),
+							static_cast<Noise>(Rf_asInteger(method)),
+							Rf_asInteger(wlen),
+							Rf_asReal(fmax)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						peaks_summaries{
+							r_vecs_pack<int,int>(index, offsetOut),
+							r_vecs_pack<double,int>(snrs, offsetOut),
+							r_vecs_pack<double,int>(maxs, offsetOut),
+							r_vecs_pack<double,int>(sums, offsetOut),
+							r_vecs_pack<double,int>(areas, offsetOut),
+							r_vecs_pack<double,int>(widths, offsetOut),
+							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(y, offset),
+							r_vecs_pack<double,int>(x, offset),
+							Rf_asInteger(k),
+							static_cast<Noise>(Rf_asInteger(method)),
+							Rf_asInteger(wlen),
+							Rf_asReal(fmax)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'x' must be integer or double");
+			}
+			break;
+		}
+		case REALSXP:
+		{
+			switch(TYPEOF(x))
+			{
+				case INTSXP:
+					compute(
+						peaks_summaries{
+							r_vecs_pack<int,int>(index, offsetOut),
+							r_vecs_pack<double,int>(snrs, offsetOut),
+							r_vecs_pack<double,int>(maxs, offsetOut),
+							r_vecs_pack<double,int>(sums, offsetOut),
+							r_vecs_pack<double,int>(areas, offsetOut),
+							r_vecs_pack<double,int>(widths, offsetOut),
+							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<double,int>(y, offset),
+							r_vecs_pack<int,int>(x, offset),
+							Rf_asInteger(k),
+							static_cast<Noise>(Rf_asInteger(method)),
+							Rf_asInteger(wlen),
+							Rf_asReal(fmax)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						peaks_summaries{
+							r_vecs_pack<int,int>(index, offsetOut),
+							r_vecs_pack<double,int>(snrs, offsetOut),
+							r_vecs_pack<double,int>(maxs, offsetOut),
+							r_vecs_pack<double,int>(sums, offsetOut),
+							r_vecs_pack<double,int>(areas, offsetOut),
+							r_vecs_pack<double,int>(widths, offsetOut),
+							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<double,int>(y, offset),
+							r_vecs_pack<double,int>(x, offset),
+							Rf_asInteger(k),
+							static_cast<Noise>(Rf_asInteger(method)),
+							Rf_asInteger(wlen),
+							Rf_asReal(fmax)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'x' must be integer or double");
+			}
+			break;
+		}
+		default:
+			Rf_error("'y' must be integer or double");
 	}
 	add1(r_vec<int>(index));
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 7));
-	SEXP names = PROTECT(Rf_allocVector(STRSXP, 7));
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 9));
+	SEXP names = PROTECT(Rf_allocVector(STRSXP, 9));
 	SET_VECTOR_ELT(out, 0, index);
 	SET_VECTOR_ELT(out, 1, snrs);
 	SET_VECTOR_ELT(out, 2, maxs);
@@ -1230,6 +1341,8 @@ SEXP do_peaks_summary(
 	SET_VECTOR_ELT(out, 4, areas);
 	SET_VECTOR_ELT(out, 5, widths);
 	SET_VECTOR_ELT(out, 6, centroids);
+	SET_VECTOR_ELT(out, 7, offsetOut);
+	SET_VECTOR_ELT(out, 8, counts);
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
 	SET_STRING_ELT(names, 1, Rf_mkChar("snr"));
 	SET_STRING_ELT(names, 2, Rf_mkChar("max"));
@@ -1237,8 +1350,10 @@ SEXP do_peaks_summary(
 	SET_STRING_ELT(names, 4, Rf_mkChar("area"));
 	SET_STRING_ELT(names, 5, Rf_mkChar("width"));
 	SET_STRING_ELT(names, 6, Rf_mkChar("centroid"));
+	SET_STRING_ELT(names, 7, Rf_mkChar("offset"));
+	SET_STRING_ELT(names, 8, Rf_mkChar("counts"));
 	Rf_setAttrib(out, R_NamesSymbol, names);
-	UNPROTECT(9);
+	UNPROTECT(11);
 	return out;
 }
 

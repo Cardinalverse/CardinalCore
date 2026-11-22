@@ -2,7 +2,9 @@
 #### Streaming statistics
 ## ----------------------
 
-stream_stats <- function(x = numeric(), nobs = NULL, 
+stream_stats <- function(
+	x = numeric(), 
+	nobs = NULL, 
 	stat = c("sum", "prod", "max", "min", "mean", "var"))
 {
 	stat <- match.arg(stat)
@@ -260,7 +262,7 @@ row_stats <- function(
 ## ---------------------
 
 collapse_by <- function(
-	x,
+	data,
 	by,
 	stat,
 	count = "nobs",
@@ -269,11 +271,11 @@ collapse_by <- function(
 	num.threads = 0L)
 {
 	options <- c("sum", "prod", "max", "min", "mean", "var")
-	stat <- resolve_named_opts(stat, options, names=colnames(x), 
+	stat <- resolve_named_opts(stat, options, names=colnames(data), 
 		exclude=c(by, count), duplicates.ok=FALSE)
-	if ( by %notin% colnames(x) )
+	if ( by %notin% colnames(data) )
 		stop("missing 'by' column [", by, "]")
-	group <- x[,by,drop=TRUE]
+	group <- data[,by,drop=TRUE]
 	if ( !is.factor(group) ) {
 		ugroup <- if (reorder) sort(unique(group)) else unique(group)
 		group <- factor(group, levels=ugroup)
@@ -282,12 +284,12 @@ collapse_by <- function(
 	out <- setNames(vector("list", length(columns)), columns)
 	for ( i in seq_along(stat) ) {
 		nm <- names(stat)[i]
-		xi <- x[,nm,drop=TRUE]
+		xi <- data[,nm,drop=TRUE]
 		out[[nm]] <- vec_stats(xi, stat=stat[i], sizes=sizes, 
 			group=group, collapse=TRUE, num.threads=num.threads)
 	}
-	if ( count %in% colnames(x) ) {
-		n <- x[,count,drop=TRUE]
+	if ( count %in% colnames(data) ) {
+		n <- data[,count,drop=TRUE]
 	} else {
 		n <- as.integer(!is.na(group))
 	}

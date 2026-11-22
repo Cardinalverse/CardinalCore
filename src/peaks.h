@@ -489,4 +489,62 @@ struct peaks
 	}
 };
 
+template<Num U, Num V, Num Index>
+struct peaks_counts
+{
+	vec<Index> counts;    // out
+	vecs_pack<U,Index> y; // in
+	vecs_pack<V,Index> x; // in
+	int k;                // in
+
+	ptrdiff_t ssize() const { return counts.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+		{
+			counts[i] = peaks{y.get(i), x.get(i), k}.count();
+		}
+	}
+};
+
+template<Num U, Num V, Num Index, Num T = double>
+struct peaks_summaries
+{
+	vecs_pack<Index,Index> index; // out
+	vecs_pack<T,Index> snrs;      // out
+	vecs_pack<T,Index> maxs;      // out
+	vecs_pack<T,Index> sums;      // out
+	vecs_pack<T,Index> areas;     // out
+	vecs_pack<T,Index> widths;    // out
+	vecs_pack<T,Index> centroids; // out
+	vecs_pack<U,Index> y;         // in
+	vecs_pack<V,Index> x;         // in
+	int k;                        // in
+	Noise method;                 // in
+	ptrdiff_t wlen = 0;           // in
+	double fmax = 0.5;            // in
+
+	ptrdiff_t ssize() const { return index.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+		{
+			peaks{y.get(i), x.get(i), k}
+				.summary_into(
+					index.get(i),
+					snrs.get(i),
+					maxs.get(i),
+					sums.get(i),
+					areas.get(i),
+					widths.get(i),
+					centroids.get(i),
+					method,
+					wlen,
+					fmax);
+		}
+	}
+};
+
 #endif // CARDINAL_CORE_PEAKS
