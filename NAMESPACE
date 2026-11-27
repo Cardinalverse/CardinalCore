@@ -27,17 +27,20 @@ export(
 	"kdsearch_agg",
 	"kdsearch_first",
 	"kdsearch_last",
-	"knnsearch")
+	"knnsearch",
+	"argmax",
+	"argmin")
 
 export(
 	"stream_stats",
 	"merge_stats",
 	"group_stats",
 	"vec_stats",
+	"resolve_partition_offsets",
 	"col_stats",
 	"row_stats",
 	"collapse_by",
-	"resolve_named_opts")
+	"resolve_named_strings")
 
 S3method("print", "stream_stats")
 S3method("nobs", "stream_stats")

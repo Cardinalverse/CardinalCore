@@ -263,3 +263,34 @@ knnsearch <- function(
 	hits
 }
 
+#### Locate extrema
+## ----------------
+
+argmax <- function(
+	keys, 
+	sizes = NULL,
+	collapse = is.null(sizes),
+	num.threads = 0L)
+{
+	collapse <- force(collapse)
+	offset <- resolve_partition_offsets(sizes, keys, num.threads)
+	index <- .Call(C_do_argmaxs, keys, seq_along(keys), offset, num.threads)
+	if ( collapse )
+		index <- index[which.max(keys[index])]
+	index
+}
+
+argmin <- function(
+	keys, 
+	sizes = NULL,
+	collapse = is.null(sizes),
+	num.threads = 0L)
+{
+	collapse <- force(collapse)
+	offset <- resolve_partition_offsets(sizes, keys, num.threads)
+	index <- .Call(C_do_argmins, keys, seq_along(keys), offset, num.threads)
+	if ( collapse )
+		index <- index[which.max(keys[index])]
+	index
+}
+

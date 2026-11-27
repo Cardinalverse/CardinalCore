@@ -44,6 +44,11 @@ nobs.stream_stats <- function(object, ...) {
 	attr(object, "nobs")
 }
 
+.unclass_stream_stats <- function(x) {
+	attributes(x) <- list(dim=dim(x), dimnames=dimnames(x), names=names(x))
+	x
+}
+
 Ops.stream_stats <- function(e1, e2) .unclass_stream_stats(NextMethod())
 
 Math.stream_stats <- function(x, ...) .unclass_stream_stats(NextMethod())
@@ -96,11 +101,6 @@ Math.stream_stats <- function(x, ...) .unclass_stream_stats(NextMethod())
 	out
 }
 
-.unclass_stream_stats <- function(x) {
-	attributes(x) <- list(dim=dim(x), dimnames=dimnames(x), names=names(x))
-	x
-}
-
 merge_stats <- function(x, y, ...)
 {
 	if ( !inherits(x, "stream_stats") )
@@ -146,24 +146,7 @@ vec_stats <- function(
 {
 	stat <- match.arg(stat, c("sum", "prod", "max", "min", "mean", "var"))
 	collapse <- force(collapse)
-	if ( is.null(sizes) ) {
-		nx <- max(1L, 2L * num.threads)
-		sizes <- ceiling(length(x) / nx)
-	} else if ( any(sizes <= 0L) ) {
-		stop("sizes must be positive")
-	}
-	if ( length(sizes) == 1L ) {
-		nx <- length(x) %/% sizes
-		remainder <- length(x) %% sizes
-		sizes <- rep.int(sizes, nx)
-		if ( remainder != 0L )
-			sizes <- c(sizes, remainder)
-	}
-	offset <- as.integer(cumsum(c(0L, sizes)))
-	xlen <- offset[length(offset)]
-	if ( xlen != length(x) )
-		stop("sum(sizes) [", xlen, "] and ",
-			"length(x) [", length(x), "] must be equal")
+	offset <- resolve_partition_offsets(sizes, x, num.threads)
 	if ( !is.null(group) )
 	{
 		if ( length(group) != length(x) )
@@ -195,6 +178,29 @@ vec_stats <- function(
 		}
 	}
 	out
+}
+
+resolve_partition_offsets <- function(sizes, x, num.parts = 0L)
+{
+	if ( is.null(sizes) ) {
+		nx <- max(1L, 2L * num.parts)
+		sizes <- ceiling(length(x) / nx)
+	} else if ( any(sizes <= 0L) ) {
+		stop("sizes must be positive")
+	}
+	if ( length(sizes) == 1L ) {
+		nx <- length(x) %/% sizes
+		remainder <- length(x) %% sizes
+		sizes <- rep.int(sizes, nx)
+		if ( remainder != 0L )
+			sizes <- c(sizes, remainder)
+	}
+	offset <- as.integer(cumsum(c(0L, sizes)))
+	xlen <- offset[length(offset)]
+	if ( xlen != length(x) )
+		stop("sum(sizes) [", xlen, "] and ",
+			"length(x) [", length(x), "] must be equal")
+	offset
 }
 
 #### Matrix statistics
@@ -271,7 +277,7 @@ collapse_by <- function(
 	num.threads = 0L)
 {
 	options <- c("sum", "prod", "max", "min", "mean", "var")
-	stat <- resolve_named_opts(stat, options, names=colnames(data), 
+	stat <- resolve_named_strings(stat, options, allowed_names=colnames(data), 
 		exclude=c(by, count), duplicates.ok=FALSE)
 	if ( by %notin% colnames(data) )
 		stop("missing 'by' column [", by, "]")
@@ -300,7 +306,7 @@ collapse_by <- function(
 	out
 }
 
-resolve_named_opts <- function(arg, options, names, 
+resolve_named_strings <- function(arg, options, allowed_names, 
 	exclude = character(), duplicates.ok = FALSE)
 {
 	i <- pmatch(arg, options, duplicates.ok=TRUE)
@@ -315,15 +321,16 @@ resolve_named_opts <- function(arg, options, names,
 	if ( length(default) > 1 ) {
 		stop("only one option can be unnamed (default)")
 	} else if ( length(default) > 0 ) {
-		cols <- setdiff(names, c(names(arg), exclude))
+		cols <- setdiff(allowed_names, c(names(arg), exclude))
 		cols <- setNames(rep.int(arg[default], length(cols)), cols)
 		arg <- c(arg[-default], cols)
 	}
-	names(arg) <- match.arg(names(arg), names, several.ok=TRUE)
+	names(arg) <- match.arg(names(arg), allowed_names, several.ok=TRUE)
 	if ( anyDuplicated(names(arg)) ) {
 		dups <- names(arg)[duplicated(names(arg))]
 		stop("duplicate named option(s) [", paste0(dups, collapse=", "), "]")
 	}
 	arg
 }
+
 

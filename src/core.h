@@ -839,6 +839,40 @@ constexpr Num auto max(V x) noexcept {
 	return reduce<Max,typeof_vec<V>>(x);
 }
 
+// Location of (first) maximum
+template<Num Index = ptrdiff_t, Vec V, Num T = typeof_vec<V>>
+Index argmax(V x) noexcept
+{
+	T xmax = huge_negative_value<T>();
+	Index arg = na_value<Index>();
+	for ( Index i = 0; i < x.ssize(); ++i )
+	{
+		if ( is_valid(x, i) && x[i] > xmax )
+		{
+			xmax = x[i];
+			arg = i;
+		}
+	}
+	return arg;
+}
+
+// Location of (first) minimum
+template<Num Index = ptrdiff_t, Vec V, Num T = typeof_vec<V>>
+Index argmin(V x) noexcept
+{
+	T xmin = huge_positive_value<T>();
+	Index arg = na_value<Index>();
+	for ( Index i = 0; i < x.ssize(); ++i )
+	{
+		if ( is_valid(x, i) && x[i] < xmin )
+		{
+			xmin = x[i];
+			arg = i;
+		}
+	}
+	return arg;
+}
+
 // Count of valid observations
 template<Vec V>
 ptrdiff_t nobs(V x) noexcept
@@ -1237,33 +1271,9 @@ struct sink
 	}
 };
 
-// Reduce unary input to an output accumulator
-template<Binop Op, Num Out, Num In = Out>
-struct reducer
-{
-	Out * accum;
-	binop<Op,Out> op{};
-
-	void operator()(In x) noexcept
-	{
-		*accum = op(*accum, coerce_cast<Out>(x));
-	}
-};
-
-// Reduce indices into an input to an output accumulator
-template<Binop Op, Num Index, Num Out, Num In = Out>
-struct argreducer
-{
-	Out * accum;
-	vec<In> src{};
-	binop<Op,Out> op{};
-
-	void operator()(Index i) noexcept
-	{
-		if ( is_valid(src, i) )
-			*accum = op(*accum, coerce_cast<Out>(src[i]));
-	}
-};
+//// Collectors
+//--------------
+// Collect output from iteration
 
 //// Arrays of vectors
 //--------------------

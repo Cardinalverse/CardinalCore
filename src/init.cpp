@@ -56,6 +56,11 @@ SEXP do_knnsearch(
 	SEXP p,
 	SEXP num_threads);
 
+//// Locate extrema
+//-----------------
+SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
+SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
+
 //// Signal processing
 //---------------------
 SEXP do_filt1_mean(SEXP y, SEXP k);
@@ -83,7 +88,7 @@ SEXP do_peaks_summary(
 SEXP do_merge_stats(SEXP x, SEXP y);
 SEXP do_group_stats(SEXP x, SEXP group, SEXP ugroup);
 
-//// Matrix statistics
+//// Vector statistics
 //-----------------------
 SEXP do_vec_stats(SEXP x, SEXP stat, SEXP offset, SEXP num_threads);
 SEXP do_vec_group_stats(
@@ -132,6 +137,9 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_kdsearch, 6),
 	CALLDEF(do_kdsearch_aggregate, 8),
 	CALLDEF(do_knnsearch, 5),
+	// Locate extrema
+	CALLDEF(do_argmaxs, 4),
+	CALLDEF(do_argmins, 4),
 	// Signal processing
 	CALLDEF(do_filt1_mean, 2),
 	CALLDEF(do_filt1_conv, 2),
