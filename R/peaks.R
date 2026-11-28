@@ -68,31 +68,51 @@ peaks_summary <- function(
 #### Peak matching
 ## ----------------
 
-match_to_self <- function(x, score, tolerance = 0, ppm = numeric(), ...)
+match_to_self <- function(
+	x, 
+	score, 
+	tolerance = 0, 
+	ppm = numeric(),
+	num.threads = 0L)
 {
 	x <- as.matrix(x)
 	tol <- resolve_dx(tolerance, ppm, colnames(x))
 	# match to self reference
-	rows <- seq_len(nrow(x))
-	hits <- kdsearch(x, x, tolerance=tol$dx,
-		relative=tol$relative, relative_to="table")
+	ref <- kdtree(x)
+	hits <- kdsearch(x, ref, tolerance=tol$dx,
+		relative=tol$relative, relative_to="table", 
+		split=FALSE, num.threads=num.threads)
 	# resolve matches based on score
-	group <- vapply(hits, function(i) i[which.max(score[i])], integer(1L))
-	# valid hits that match to self-hits
-	selfHit <- group == rows
-	validHit <- selfHit[group]
+	best <- argmax(score[hits$index], sizes=hits$counts, 
+		collapse=FALSE, num.threads=num.threads)
+	group <- hits$index[best]
+	# self-hits are anchors
+	row_id <- seq_len(nrow(x))
+	anchor <- group == row_id
+	# matches to non-anchors are invalid
+	invalid <- !anchor[group]
 	# loop until no invalid hits
-	while ( any(!validHit) )
+	while ( any(invalid) )
 	{
-		cand <- lapply(hits, intersect, which(selfHit | !validHit))
-		group <- vapply(cand, function(i) i[which.max(score[i])], integer(1L))
-		selfHit <- group == rows
-		validHit <- selfHit[group]
+		# censor valid matches and re-match
+		score[!invalid] <- -Inf
+		best <- argmax(score[hits$index], sizes=hits$counts, 
+			collapse=FALSE, num.threads=num.threads)
+		# update invalid hits
+		group[invalid] <- hits$index[best][invalid]
+		# update anchors
+		anchor <- group == row_id
+		invalid <- !anchor[group]
 	}
 	group
 }
 
-match_to_ref <- function(x, ref, tolerance = 0, ppm = numeric(), ...)
+match_to_ref <- function(
+	x, 
+	ref, 
+	tolerance = 0, 
+	ppm = numeric(), 
+	num.threads = 0L)
 {
 	x <- as.matrix(x)
 	tol <- resolve_dx(tolerance, ppm, colnames(x))
@@ -107,14 +127,15 @@ match_to_ref <- function(x, ref, tolerance = 0, ppm = numeric(), ...)
 		}
 		# match to sparse reference
 		group <- msearch(x, ref, tolerance=tol$dx,
-			relative=tol$relative, relative_to="table")
+			relative=tol$relative, relative_to="table", 
+			num.threads=num.threads)
 		dims <- lengths(ref)
 		# convert per-dimension groups to a single linear group
 		if ( length(dims) > 1L ) {
 			strides <- cumprod(c(1L, dims[-length(dims)]))
 			group <- ((group - 1L) %*% strides) + 1L
 		}
-		group <- as.vector(group)
+		group <- drop(group)
 	} else {
 		ref <- as.matrix(ref)
 		# check matrix ref colnames
@@ -127,7 +148,9 @@ match_to_ref <- function(x, ref, tolerance = 0, ppm = numeric(), ...)
 		}
 		# match to dense reference
 		group <- kdsearch_first(x, ref, tolerance=tol$dx,
-			relative=tol$relative, relative_to="table")
+			relative=tol$relative, relative_to="table", 
+			num.threads=num.threads)
+		group <- replace(group, is.infinite(group), NA_integer_)
 	}
 	group
 }

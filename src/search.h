@@ -120,6 +120,8 @@ Index bsearch(
 		else
 			return mid;
 	}
+	lo = clamp(lo, 0, table.len - 1);
+	hi = clamp(hi, 0, table.len - 1);
 	double dlo = std::fabs(diff(query, table[lo], relative, referent));
 	double dhi = std::fabs(diff(query, table[hi], relative, referent));
 	if ( dlo <= dhi && dlo <= tolerance )
@@ -706,61 +708,6 @@ struct kd_neighbor_searches
 				query.row(i),
 				p);
 		}
-	}
-};
-
-//// Locate extrema
-//-----------------
-
-template<Num Out, Num In, Num Index>
-struct argmaxs
-{
-	vec<Out> xout;            // out
-	vecs_pack<In,Index> keys; // in
-	vecs_pack<Out,Index> x;   // in
-
-	ptrdiff_t ssize() const { return xout.ssize(); }
-
-	void operator()()
-	{
-		for ( ptrdiff_t i = 0; i < xout.ssize(); ++i )
-		{
-			Index arg = argmax(keys.get(i));
-			vec<Out> xi = x.get(i);
-			if ( is_valid(xi, arg) )
-				xout[i] = xi[arg];
-		}
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		argmaxs{xout.slice(b), keys.slice(b), x.slice(b)}();
-	}
-};
-
-template<Num Out, Num In, Num Index>
-struct argmins
-{
-	vec<Out> xout;            // out
-	vecs_pack<In,Index> keys; // in
-	vecs_pack<Out,Index> x;   // in
-
-	ptrdiff_t ssize() const { return xout.ssize(); }
-
-	void operator()()
-	{
-		for ( ptrdiff_t i = 0; i < xout.ssize(); ++i )
-		{
-			Index arg = argmin(keys.get(i));
-			vec<Out> xi = x.get(i);
-			if ( is_valid(xi, arg) )
-				xout[i] = xi[arg];
-		}
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		argmins{xout.slice(b), keys.slice(b), x.slice(b)}();
 	}
 };
 

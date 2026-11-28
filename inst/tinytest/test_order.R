@@ -36,3 +36,11 @@ expect_equal(qmad(u3), mad(u3))
 expect_equal(qmad(u4), mad(u3, na.rm=TRUE))
 expect_error(qmad(LETTERS))
 
+# argmin/argmax
+set.seed(1)
+n <- 100L
+x <- sample(n)
+y <- runif(n)
+expect_equal(argmax(x), which.max(x))
+expect_equal(argmax(y), which.max(y))
+

@@ -13,6 +13,11 @@ SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
 
+//// Extrema
+//-----------
+SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
+SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
+
 //// Search and nearest neighbors
 //--------------------------------
 SEXP do_bsearch(
@@ -55,11 +60,6 @@ SEXP do_knnsearch(
 	SEXP k,
 	SEXP p,
 	SEXP num_threads);
-
-//// Locate extrema
-//-----------------
-SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
-SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
 //// Signal processing
 //---------------------

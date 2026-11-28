@@ -172,9 +172,9 @@ kdsearch <- function(
 		tolerance, relative, referent, num.threads)
 	if ( split ) {
 		if ( is.null(rownames(query)) ) {
-			f <- rep.int(seq_len(nrow(query)), hits$count)
+			f <- rep.int(seq_len(nrow(query)), hits$counts)
 		} else {
-			f <- rep.int(rownames(query), hits$count)
+			f <- rep.int(rownames(query), hits$counts)
 		}
 		hits <- setNames(split(hits$index, f), rownames(query))
 	}
@@ -252,45 +252,14 @@ knnsearch <- function(
 		metric, num.threads)
 	if ( split ) {
 		if ( is.null(rownames(query)) ) {
-			f <- rep.int(seq_len(nrow(query)), hits$count)
+			f <- rep.int(seq_len(nrow(query)), hits$counts)
 		} else {
-			f <- rep.int(rownames(query), hits$count)
+			f <- rep.int(rownames(query), hits$counts)
 		}
 		index <- setNames(split(hits$index, f), rownames(query))
 		distance <- setNames(split(hits$distance, f), rownames(query))
 		hits <- list(index=index, distance=distance)
 	}
 	hits
-}
-
-#### Locate extrema
-## ----------------
-
-argmax <- function(
-	keys, 
-	sizes = NULL,
-	collapse = is.null(sizes),
-	num.threads = 0L)
-{
-	collapse <- force(collapse)
-	offset <- resolve_partition_offsets(sizes, keys, num.threads)
-	index <- .Call(C_do_argmaxs, keys, seq_along(keys), offset, num.threads)
-	if ( collapse )
-		index <- index[which.max(keys[index])]
-	index
-}
-
-argmin <- function(
-	keys, 
-	sizes = NULL,
-	collapse = is.null(sizes),
-	num.threads = 0L)
-{
-	collapse <- force(collapse)
-	offset <- resolve_partition_offsets(sizes, keys, num.threads)
-	index <- .Call(C_do_argmins, keys, seq_along(keys), offset, num.threads)
-	if ( collapse )
-		index <- index[which.max(keys[index])]
-	index
 }
 

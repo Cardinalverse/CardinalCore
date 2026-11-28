@@ -2,12 +2,9 @@
 #### Streaming statistics
 ## ----------------------
 
-stream_stats <- function(
-	x = numeric(), 
-	nobs = NULL, 
-	stat = c("sum", "prod", "max", "min", "mean", "var"))
+stream_stats <- function(x, stat, nobs = NULL)
 {
-	stat <- match.arg(stat)
+	stat <- match.arg(stat, c("sum", "prod", "max", "min", "mean", "var"))
 	if ( is.null(nobs) ) {
 		nobs <- as.integer(!is.na(x))
 	} else {
@@ -119,9 +116,16 @@ group_stats <- function(x, group, reorder = TRUE, ...)
 {
 	if ( !inherits(x, "stream_stats") )
 		x <- stream_stats(x, ...)
-	if ( length(group) != length(x) )
-		stop("length(group) [", length(group), "] and ",
-			"length(x) [", length(x), "] must be equal")
+	collapse <- missing(group)
+	if ( missing(group) || is.null(group) ) {
+		collapse <- TRUE
+		group <- rep.int(1L, length(x))
+	} else {
+		collapse <- FALSE
+		if ( length(group) != length(x) )
+			stop("length(group) [", length(group), "] and ",
+				"length(x) [", length(x), "] must be equal")
+	}
 	if ( is.factor(group) ) {
 		ugroup <- levels(group)
 		group <- as.integer(group) - 1L
@@ -129,7 +133,10 @@ group_stats <- function(x, group, reorder = TRUE, ...)
 		ugroup <- if (reorder) sort(unique(group)) else unique(group)
 		group <- as.integer(match(group, ugroup)) - 1L
 	}
-	.Call(C_do_group_stats, x, group, ugroup)
+	out <- .Call(C_do_group_stats, x, group, ugroup)
+	if ( collapse )
+		out <- unname(out)
+	out
 }
 
 #### Vector statistics
@@ -146,7 +153,7 @@ vec_stats <- function(
 {
 	stat <- match.arg(stat, c("sum", "prod", "max", "min", "mean", "var"))
 	collapse <- force(collapse)
-	offset <- resolve_partition_offsets(sizes, x, num.threads)
+	offset <- resolve_partition(sizes, x, num.threads)
 	if ( !is.null(group) )
 	{
 		if ( length(group) != length(x) )
@@ -180,7 +187,7 @@ vec_stats <- function(
 	out
 }
 
-resolve_partition_offsets <- function(sizes, x, num.parts = 0L)
+resolve_partition <- function(sizes, x, num.parts = 0L)
 {
 	if ( is.null(sizes) ) {
 		nx <- max(1L, 2L * num.parts)
@@ -277,8 +284,8 @@ collapse_by <- function(
 	num.threads = 0L)
 {
 	options <- c("sum", "prod", "max", "min", "mean", "var")
-	stat <- resolve_named_strings(stat, options, allowed_names=colnames(data), 
-		exclude=c(by, count), duplicates.ok=FALSE)
+	stat <- resolve_named_arg(stat, options,
+		aliases=setdiff(colnames(data), c(by, count)))
 	if ( by %notin% colnames(data) )
 		stop("missing 'by' column [", by, "]")
 	group <- data[,by,drop=TRUE]
@@ -306,8 +313,7 @@ collapse_by <- function(
 	out
 }
 
-resolve_named_strings <- function(arg, options, allowed_names, 
-	exclude = character(), duplicates.ok = FALSE)
+resolve_named_arg <- function(arg, options, aliases)
 {
 	i <- pmatch(arg, options, duplicates.ok=TRUE)
 	unsupported <- which(is.na(i))
@@ -321,11 +327,11 @@ resolve_named_strings <- function(arg, options, allowed_names,
 	if ( length(default) > 1 ) {
 		stop("only one option can be unnamed (default)")
 	} else if ( length(default) > 0 ) {
-		cols <- setdiff(allowed_names, c(names(arg), exclude))
+		cols <- setdiff(aliases, names(arg))
 		cols <- setNames(rep.int(arg[default], length(cols)), cols)
 		arg <- c(arg[-default], cols)
 	}
-	names(arg) <- match.arg(names(arg), allowed_names, several.ok=TRUE)
+	names(arg) <- match.arg(names(arg), aliases, several.ok=TRUE)
 	if ( anyDuplicated(names(arg)) ) {
 		dups <- names(arg)[duplicated(names(arg))]
 		stop("duplicate named option(s) [", paste0(dups, collapse=", "), "]")

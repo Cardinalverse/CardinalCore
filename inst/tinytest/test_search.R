@@ -92,11 +92,3 @@ kn3 <- knnsearch(rbind(c(2,3,3), c(7,2,6)), d1, k=c(3,2))
 expect_equal(kn2$index[[1L]], kn3$index[[1L]][1:2])
 expect_equal(kn3$index[[2L]], kn2$index[[2L]][1:2])
 
-# argmin/argmax
-set.seed(1)
-n <- 100L
-x <- sample(n)
-y <- runif(n)
-expect_equal(argmax(x), which.max(x))
-expect_equal(argmax(y), which.max(y))
-

@@ -2,24 +2,8 @@
 #define CARDINAL_CORE_SIGNAL
 
 #include "core.h"
+#include "order.h"
 #include "search.h"
-
-//// Utility
-//----------
-// Signal processing utilities
-
-template<Num L, Num R>
-L min2(const L x, const R y) noexcept { return x < y ? x : y; }
-
-template<Num L, Num R>
-L max2(const L x, const R y) noexcept { return x > y ? x : y; }
-
-// Clamp x to [lo, hi]
-template<Num T, Num L, Num R>
-T clamp(const T x, const L lo, const R hi) noexcept
-{
-	return min2(max2(x, lo), hi);
-}
 
 //// Shifted signal
 //-----------------

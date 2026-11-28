@@ -109,6 +109,133 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 	return Rf_ScalarReal(mad);
 }
 
+//// Extrema
+//-----------
+
+SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(offset) - 1));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argmaxs{
+							r_vec<int>(xout),
+							r_vecs_pack<int,int>(keys, offset),
+							r_vecs_pack<int,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argmaxs{
+							r_vec<int>(xout),
+							r_vecs_pack<double,int>(keys, offset),
+							r_vecs_pack<int,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		case REALSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argmaxs{
+							r_vec<double>(xout),
+							r_vecs_pack<int,int>(keys, offset),
+							r_vecs_pack<double,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argmaxs{
+							r_vec<double>(xout),
+							r_vecs_pack<double,int>(keys, offset),
+							r_vecs_pack<double,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(1);
+	return xout;
+}
+
+SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(offset) - 1));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argmins{
+							r_vec<int>(xout),
+							r_vecs_pack<int,int>(keys, offset),
+							r_vecs_pack<int,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argmins{
+							r_vec<int>(xout),
+							r_vecs_pack<double,int>(keys, offset),
+							r_vecs_pack<int,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		case REALSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argmins{
+							r_vec<double>(xout),
+							r_vecs_pack<int,int>(keys, offset),
+							r_vecs_pack<double,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argmins{
+							r_vec<double>(xout),
+							r_vecs_pack<double,int>(keys, offset),
+							r_vecs_pack<double,int>(x, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(1);
+	return xout;
+}
+
 //// Search and nearest neighbors
 //-------------------------------
 
@@ -786,133 +913,6 @@ SEXP do_knnsearch(
 	Rf_setAttrib(hits, R_NamesSymbol, names);
 	UNPROTECT(5);
 	return hits;
-}
-
-//// Locate extrema
-//------------------
-
-SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(offset) - 1));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						argmaxs{
-							r_vec<int>(xout),
-							r_vecs_pack<int,int>(keys, offset),
-							r_vecs_pack<int,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						argmaxs{
-							r_vec<int>(xout),
-							r_vecs_pack<double,int>(keys, offset),
-							r_vecs_pack<int,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
-			break;
-		}
-		case REALSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						argmaxs{
-							r_vec<double>(xout),
-							r_vecs_pack<int,int>(keys, offset),
-							r_vecs_pack<double,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						argmaxs{
-							r_vec<double>(xout),
-							r_vecs_pack<double,int>(keys, offset),
-							r_vecs_pack<double,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(1);
-	return xout;
-}
-
-SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(offset) - 1));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						argmins{
-							r_vec<int>(xout),
-							r_vecs_pack<int,int>(keys, offset),
-							r_vecs_pack<int,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						argmins{
-							r_vec<int>(xout),
-							r_vecs_pack<double,int>(keys, offset),
-							r_vecs_pack<int,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
-			break;
-		}
-		case REALSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						argmins{
-							r_vec<double>(xout),
-							r_vecs_pack<int,int>(keys, offset),
-							r_vecs_pack<double,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						argmins{
-							r_vec<double>(xout),
-							r_vecs_pack<double,int>(keys, offset),
-							r_vecs_pack<double,int>(x, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(1);
-	return xout;
 }
 
 //// Signal processing
