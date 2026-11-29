@@ -149,6 +149,7 @@ kdsearch <- function(
 	relative = !missing(relative_to),
 	relative_to = c("query", "table"),
 	nomatch = NA_integer_,
+	dissimilarity = FALSE,
 	split = TRUE,
 	num.threads = 0L)
 {
@@ -170,6 +171,18 @@ kdsearch <- function(
 	referent <- c("query"=0L, "table"=1L)[match.arg(relative_to)]
 	hits <- .Call(C_do_kdsearch, query, table,
 		tolerance, relative, referent, num.threads)
+	if ( dissimilarity ) {
+		x <- query[rep.int(seq_len(nrow(query)), hits$counts),,drop=FALSE]
+		y <- table$table[hits$index,,drop=FALSE]
+		d <- abs(x - y)
+		for ( i in which(relative) ) {
+			d[,i] <- d[,i] / switch(relative_to, "query"=x, "table"=y)
+			d[,i] <- d[,i] / mean(d[,i], na.rm=TRUE)
+		}
+		hits$dissimilarity <- rowSums(d, na.rm=TRUE)
+		if ( split )
+			warning("dissimilarity dropped because split=TRUE")
+	}
 	if ( split ) {
 		if ( is.null(rownames(query)) ) {
 			f <- rep.int(seq_len(nrow(query)), hits$counts)
