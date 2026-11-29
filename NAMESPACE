@@ -14,25 +14,6 @@ export(
 	"qmad")
 
 export(
-	"bsearch",
-	"bsearch_agg",
-	"bsearch_first",
-	"bsearch_last",
-	"msearch",
-	"msearch_agg",
-	"msearch_first",
-	"msearch_last",
-	"kdtree",
-	"kdsearch",
-	"kdsearch_agg",
-	"kdsearch_first",
-	"kdsearch_last",
-	"knnsearch",
-	"argmax",
-	"argmin",
-	"argminmax")
-
-export(
 	"stream_stats",
 	"merge_stats",
 	"group_stats",
@@ -51,6 +32,25 @@ S3method("[", "stream_stats")
 S3method("[<-", "stream_stats")
 S3method("dim<-", "stream_stats")
 S3method("t", "stream_stats")
+
+export(
+	"bsearch",
+	"bsearch_agg",
+	"bsearch_first",
+	"bsearch_last",
+	"msearch",
+	"msearch_agg",
+	"msearch_first",
+	"msearch_last",
+	"kdtree",
+	"kdsearch",
+	"kdsearch_agg",
+	"kdsearch_first",
+	"kdsearch_last",
+	"knnsearch",
+	"argmax",
+	"argmin",
+	"argminmax")
 
 export(
 	"roll",

@@ -4,8 +4,8 @@
 #include <memory>
 #include "core.h"
 #include "kernels.h"
-#include "dist.h"
 #include "order.h"
+#include "dist.h"
 #include "stats.h"
 
 //// Utility

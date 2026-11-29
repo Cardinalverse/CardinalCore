@@ -236,6 +236,1098 @@ SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 	return xout;
 }
 
+//// Streaming statistics
+//-----------------------
+
+SEXP do_merge_stats(SEXP x, SEXP y)
+{
+	SEXP nx = Rf_getAttrib(x, Rf_install("nobs"));
+	SEXP ny = Rf_getAttrib(y, Rf_install("nobs"));
+	if ( TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP )
+		Rf_error("'x' and 'y' must both be doubles");
+	if ( TYPEOF(nx) == NILSXP || TYPEOF(ny) == NILSXP )
+		Rf_error("nobs(x) and nobs(y) must both exist");
+	if ( TYPEOF(nx) != TYPEOF(ny) )
+		Rf_error("nobs(x) and nobs(y) must have the same data type");
+	SEXP stat = Rf_getAttrib(x, Rf_install("stat"));
+	SEXP xout = PROTECT(Rf_duplicate(x));
+	switch(TYPEOF(nx))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				auto dst = stream_stats<Sum,double,int>::from(xout);
+				auto src = stream_stats<Sum,double,int>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				auto dst = stream_stats<Prod,double,int>::from(xout);
+				auto src = stream_stats<Prod,double,int>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				auto dst = stream_stats<Maximum,double,int>::from(xout);
+				auto src = stream_stats<Maximum,double,int>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				auto dst = stream_stats<Minimum,double,int>::from(xout);
+				auto src = stream_stats<Minimum,double,int>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				auto dst = stream_stats<Mean,double,int>::from(xout);
+				auto src = stream_stats<Mean,double,int>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				auto dst = stream_stats<Var,double,int>::from(xout);
+				auto src = stream_stats<Var,double,int>::from(y);
+				dst.merge(src);
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				auto dst = stream_stats<Sum,double,double>::from(xout);
+				auto src = stream_stats<Sum,double,double>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				auto dst = stream_stats<Prod,double,double>::from(xout);
+				auto src = stream_stats<Prod,double,double>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				auto dst = stream_stats<Maximum,double,double>::from(xout);
+				auto src = stream_stats<Maximum,double,double>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				auto dst = stream_stats<Minimum,double,double>::from(xout);
+				auto src = stream_stats<Minimum,double,double>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				auto dst = stream_stats<Mean,double,double>::from(xout);
+				auto src = stream_stats<Mean,double,double>::from(y);
+				dst.merge(src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				auto dst = stream_stats<Var,double,double>::from(xout);
+				auto src = stream_stats<Var,double,double>::from(y);
+				dst.merge(src);
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		default:
+			Rf_error("nobs(x) and nobs(y) must be integer or double");
+	}
+	UNPROTECT(1);
+	return xout;
+}
+
+SEXP do_group_stats(SEXP x, SEXP group, SEXP ugroup)
+{
+	SEXP nx = Rf_getAttrib(x, Rf_install("nobs"));
+	if ( TYPEOF(x) != REALSXP )
+		Rf_error("'x' must be a double");
+	if ( TYPEOF(nx) == NILSXP )
+		Rf_error("nobs(x) must exist");
+	int ngroups = LENGTH(ugroup);
+	SEXP stat = Rf_getAttrib(x, Rf_install("stat"));
+	SEXP xout = PROTECT(Rf_allocVector(REALSXP, ngroups));
+	SEXP nobs = PROTECT(Rf_allocVector(TYPEOF(nx), ngroups));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, ngroups));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_NamesSymbol, Rf_coerceVector(ugroup, STRSXP));
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(nx))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				auto dst = stream_stats<Sum,double,int>::from(xout);
+				auto src = stream_stats<Sum,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				auto dst = stream_stats<Prod,double,int>::from(xout);
+				auto src = stream_stats<Prod,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				auto dst = stream_stats<Maximum,double,int>::from(xout);
+				auto src = stream_stats<Maximum,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				auto dst = stream_stats<Minimum,double,int>::from(xout);
+				auto src = stream_stats<Minimum,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				auto dst = stream_stats<Mean,double,int>::from(xout);
+				auto src = stream_stats<Mean,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				auto dst = stream_stats<Var,double,int>::from(xout);
+				auto src = stream_stats<Var,double,int>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				auto dst = stream_stats<Sum,double,double>::from(xout);
+				auto src = stream_stats<Sum,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				auto dst = stream_stats<Prod,double,double>::from(xout);
+				auto src = stream_stats<Prod,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				auto dst = stream_stats<Maximum,double,double>::from(xout);
+				auto src = stream_stats<Maximum,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				auto dst = stream_stats<Minimum,double,double>::from(xout);
+				auto src = stream_stats<Minimum,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				auto dst = stream_stats<Mean,double,double>::from(xout);
+				auto src = stream_stats<Mean,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				auto dst = stream_stats<Var,double,double>::from(xout);
+				auto src = stream_stats<Var,double,double>::from(x);
+				dst.fill().scatter_merge(r_vec<int>(group), src);
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		default:
+			Rf_error("nobs(x) and nobs(y) must be integer or double");
+	}
+	UNPROTECT(2);
+	return xout;
+}
+
+//// Vector statistics
+//---------------------
+
+SEXP do_vec_stats(SEXP x, SEXP stat, SEXP offset, SEXP num_threads)
+{
+	R_xlen_t xlen = XLENGTH(offset) - 1;
+	SEXP xout = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, xlen));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, xlen));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Sum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Prod,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Mean,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Var,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Sum,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Prod,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Mean,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					vec_stats{
+						stream_stats<Var,double,int>::from(xout).fill(),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(2);
+	return xout;
+}
+
+SEXP do_vec_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group, 
+	SEXP ugroup, 
+	SEXP offset,
+	SEXP num_threads)
+{
+	R_xlen_t xlen = XLENGTH(offset) - 1;
+	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), xlen));
+	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), xlen));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), xlen));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
+	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
+	SET_VECTOR_ELT(dnms, 1, R_NilValue);
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Sum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Prod,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Mean,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Var,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<int,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Sum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Prod,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Mean,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					vec_scatter_stats{
+						nstream_stats<Var,double,int>::from(xout).fill(),
+						r_vecs_pack<int,int>(group, offset),
+						r_vecs_pack<double,int>(x, offset)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(3);
+	return xout;
+}
+
+//// Matrix statistics
+//---------------------
+
+SEXP do_col_stats(SEXP x, SEXP stat, SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocVector(REALSXP, Rf_ncols(x)));
+	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, Rf_ncols(x)));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, Rf_ncols(x)));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
+		Rf_setAttrib(xout, R_NamesSymbol, 
+			VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 1));
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Sum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Prod,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Maximum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Minimum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Mean,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Var,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Sum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Prod,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Maximum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Minimum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Mean,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					col_stats{
+						stream_stats<Var,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(2);
+	return xout;
+}
+
+SEXP do_col_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group, 
+	SEXP ugroup, 
+	SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_ncols(x)));
+	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), Rf_ncols(x)));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_ncols(x)));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
+	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
+	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
+		SET_VECTOR_ELT(dnms, 1, VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 1));
+	else
+		SET_VECTOR_ELT(dnms, 1, R_NilValue);
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Sum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Prod,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Maximum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Minimum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Mean,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Var,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Sum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Prod,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Mean,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					col_scatter_stats{
+						nstream_stats<Var,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(3);
+	return xout;
+}
+
+SEXP do_row_stats(SEXP x, SEXP stat, SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocVector(REALSXP, Rf_nrows(x)));
+	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, Rf_nrows(x)));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, Rf_nrows(x)));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
+		Rf_setAttrib(xout, R_NamesSymbol, 
+			VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 0));
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Sum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Prod,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Maximum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Minimum,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Mean,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Var,int,int>::from(xout).fill(),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Sum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Prod,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Maximum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Minimum,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Mean,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					row_stats{
+						stream_stats<Var,double,int>::from(xout).fill(),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(2);
+	return xout;
+}
+
+SEXP do_row_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group, 
+	SEXP ugroup, 
+	SEXP num_threads)
+{
+	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_nrows(x)));
+	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), Rf_nrows(x)));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_nrows(x)));
+		Rf_setAttrib(xout, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
+	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
+	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
+		SET_VECTOR_ELT(dnms, 1, VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 0));
+	else
+		SET_VECTOR_ELT(dnms, 1, R_NilValue);
+	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
+	Rf_setAttrib(xout, Rf_install("stat"), stat);
+	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
+	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Sum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Prod,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Maximum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Minimum,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Mean,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Var,int,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<int>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+			break;
+		}
+		case REALSXP:
+		{
+			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Sum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Prod,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Maximum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Minimum,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Mean,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+			{
+				compute(
+					row_scatter_stats{
+						nstream_stats<Var,double,int>::from(xout).fill(),
+						r_vec<int>(group),
+						r_mat<double>(x)},
+					Rf_asInteger(num_threads));
+			}
+			else
+				Rf_error("unsupported summary statistic");
+
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(3);
+	return xout;
+}
+
 //// Search and nearest neighbors
 //-------------------------------
 
@@ -1482,1098 +2574,6 @@ SEXP do_peaks_summary(
 	Rf_setAttrib(out, R_NamesSymbol, names);
 	UNPROTECT(11);
 	return out;
-}
-
-//// Streaming statistics
-//-----------------------
-
-SEXP do_merge_stats(SEXP x, SEXP y)
-{
-	SEXP nx = Rf_getAttrib(x, Rf_install("nobs"));
-	SEXP ny = Rf_getAttrib(y, Rf_install("nobs"));
-	if ( TYPEOF(x) != REALSXP || TYPEOF(y) != REALSXP )
-		Rf_error("'x' and 'y' must both be doubles");
-	if ( TYPEOF(nx) == NILSXP || TYPEOF(ny) == NILSXP )
-		Rf_error("nobs(x) and nobs(y) must both exist");
-	if ( TYPEOF(nx) != TYPEOF(ny) )
-		Rf_error("nobs(x) and nobs(y) must have the same data type");
-	SEXP stat = Rf_getAttrib(x, Rf_install("stat"));
-	SEXP xout = PROTECT(Rf_duplicate(x));
-	switch(TYPEOF(nx))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				auto dst = stream_stats<Sum,double,int>::from(xout);
-				auto src = stream_stats<Sum,double,int>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				auto dst = stream_stats<Prod,double,int>::from(xout);
-				auto src = stream_stats<Prod,double,int>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				auto dst = stream_stats<Maximum,double,int>::from(xout);
-				auto src = stream_stats<Maximum,double,int>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				auto dst = stream_stats<Minimum,double,int>::from(xout);
-				auto src = stream_stats<Minimum,double,int>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				auto dst = stream_stats<Mean,double,int>::from(xout);
-				auto src = stream_stats<Mean,double,int>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				auto dst = stream_stats<Var,double,int>::from(xout);
-				auto src = stream_stats<Var,double,int>::from(y);
-				dst.merge(src);
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				auto dst = stream_stats<Sum,double,double>::from(xout);
-				auto src = stream_stats<Sum,double,double>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				auto dst = stream_stats<Prod,double,double>::from(xout);
-				auto src = stream_stats<Prod,double,double>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				auto dst = stream_stats<Maximum,double,double>::from(xout);
-				auto src = stream_stats<Maximum,double,double>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				auto dst = stream_stats<Minimum,double,double>::from(xout);
-				auto src = stream_stats<Minimum,double,double>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				auto dst = stream_stats<Mean,double,double>::from(xout);
-				auto src = stream_stats<Mean,double,double>::from(y);
-				dst.merge(src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				auto dst = stream_stats<Var,double,double>::from(xout);
-				auto src = stream_stats<Var,double,double>::from(y);
-				dst.merge(src);
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		default:
-			Rf_error("nobs(x) and nobs(y) must be integer or double");
-	}
-	UNPROTECT(1);
-	return xout;
-}
-
-SEXP do_group_stats(SEXP x, SEXP group, SEXP ugroup)
-{
-	SEXP nx = Rf_getAttrib(x, Rf_install("nobs"));
-	if ( TYPEOF(x) != REALSXP )
-		Rf_error("'x' must be a double");
-	if ( TYPEOF(nx) == NILSXP )
-		Rf_error("nobs(x) must exist");
-	int ngroups = LENGTH(ugroup);
-	SEXP stat = Rf_getAttrib(x, Rf_install("stat"));
-	SEXP xout = PROTECT(Rf_allocVector(REALSXP, ngroups));
-	SEXP nobs = PROTECT(Rf_allocVector(TYPEOF(nx), ngroups));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocVector(REALSXP, ngroups));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_NamesSymbol, Rf_coerceVector(ugroup, STRSXP));
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(nx))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				auto dst = stream_stats<Sum,double,int>::from(xout);
-				auto src = stream_stats<Sum,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				auto dst = stream_stats<Prod,double,int>::from(xout);
-				auto src = stream_stats<Prod,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				auto dst = stream_stats<Maximum,double,int>::from(xout);
-				auto src = stream_stats<Maximum,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				auto dst = stream_stats<Minimum,double,int>::from(xout);
-				auto src = stream_stats<Minimum,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				auto dst = stream_stats<Mean,double,int>::from(xout);
-				auto src = stream_stats<Mean,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				auto dst = stream_stats<Var,double,int>::from(xout);
-				auto src = stream_stats<Var,double,int>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				auto dst = stream_stats<Sum,double,double>::from(xout);
-				auto src = stream_stats<Sum,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				auto dst = stream_stats<Prod,double,double>::from(xout);
-				auto src = stream_stats<Prod,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				auto dst = stream_stats<Maximum,double,double>::from(xout);
-				auto src = stream_stats<Maximum,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				auto dst = stream_stats<Minimum,double,double>::from(xout);
-				auto src = stream_stats<Minimum,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				auto dst = stream_stats<Mean,double,double>::from(xout);
-				auto src = stream_stats<Mean,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				auto dst = stream_stats<Var,double,double>::from(xout);
-				auto src = stream_stats<Var,double,double>::from(x);
-				dst.fill().scatter_merge(r_vec<int>(group), src);
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		default:
-			Rf_error("nobs(x) and nobs(y) must be integer or double");
-	}
-	UNPROTECT(2);
-	return xout;
-}
-
-//// Vector statistics
-//---------------------
-
-SEXP do_vec_stats(SEXP x, SEXP stat, SEXP offset, SEXP num_threads)
-{
-	R_xlen_t xlen = XLENGTH(offset) - 1;
-	SEXP xout = PROTECT(Rf_allocVector(REALSXP, xlen));
-	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, xlen));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocVector(REALSXP, xlen));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Sum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Prod,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Mean,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Var,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Sum,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Prod,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Mean,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					vec_stats{
-						stream_stats<Var,double,int>::from(xout).fill(),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(2);
-	return xout;
-}
-
-SEXP do_vec_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group, 
-	SEXP ugroup, 
-	SEXP offset,
-	SEXP num_threads)
-{
-	R_xlen_t xlen = XLENGTH(offset) - 1;
-	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), xlen));
-	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), xlen));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), xlen));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
-	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
-	SET_VECTOR_ELT(dnms, 1, R_NilValue);
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Sum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Prod,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Mean,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Var,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<int,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Sum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Prod,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Mean,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					vec_scatter_stats{
-						nstream_stats<Var,double,int>::from(xout).fill(),
-						r_vecs_pack<int,int>(group, offset),
-						r_vecs_pack<double,int>(x, offset)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(3);
-	return xout;
-}
-
-//// Matrix statistics
-//---------------------
-
-SEXP do_col_stats(SEXP x, SEXP stat, SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocVector(REALSXP, Rf_ncols(x)));
-	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, Rf_ncols(x)));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocVector(REALSXP, Rf_ncols(x)));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
-		Rf_setAttrib(xout, R_NamesSymbol, 
-			VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 1));
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Sum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Prod,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Maximum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Minimum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Mean,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Var,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Sum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Prod,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Maximum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Minimum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Mean,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					col_stats{
-						stream_stats<Var,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(2);
-	return xout;
-}
-
-SEXP do_col_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group, 
-	SEXP ugroup, 
-	SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_ncols(x)));
-	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), Rf_ncols(x)));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_ncols(x)));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
-	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
-	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
-		SET_VECTOR_ELT(dnms, 1, VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 1));
-	else
-		SET_VECTOR_ELT(dnms, 1, R_NilValue);
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Sum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Prod,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Maximum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Minimum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Mean,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Var,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Sum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Prod,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Mean,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					col_scatter_stats{
-						nstream_stats<Var,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(3);
-	return xout;
-}
-
-SEXP do_row_stats(SEXP x, SEXP stat, SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocVector(REALSXP, Rf_nrows(x)));
-	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, Rf_nrows(x)));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocVector(REALSXP, Rf_nrows(x)));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
-		Rf_setAttrib(xout, R_NamesSymbol, 
-			VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 0));
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Sum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Prod,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Maximum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Minimum,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Mean,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Var,int,int>::from(xout).fill(),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Sum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Prod,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Maximum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Minimum,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Mean,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					row_stats{
-						stream_stats<Var,double,int>::from(xout).fill(),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(2);
-	return xout;
-}
-
-SEXP do_row_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group, 
-	SEXP ugroup, 
-	SEXP num_threads)
-{
-	SEXP xout = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_nrows(x)));
-	SEXP nobs = PROTECT(Rf_allocMatrix(INTSXP, LENGTH(ugroup), Rf_nrows(x)));
-	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-	{
-		SEXP means = PROTECT(Rf_allocMatrix(REALSXP, LENGTH(ugroup), Rf_nrows(x)));
-		Rf_setAttrib(xout, Rf_install("mean"), means);
-		UNPROTECT(1);
-	}
-	SEXP dnms = PROTECT(Rf_allocVector(VECSXP, 2));
-	SET_VECTOR_ELT(dnms, 0, Rf_coerceVector(ugroup, STRSXP));
-	if ( Rf_getAttrib(x, R_DimNamesSymbol) != R_NilValue )
-		SET_VECTOR_ELT(dnms, 1, VECTOR_ELT(Rf_getAttrib(x, R_DimNamesSymbol), 0));
-	else
-		SET_VECTOR_ELT(dnms, 1, R_NilValue);
-	Rf_setAttrib(xout, Rf_install("nobs"), nobs);
-	Rf_setAttrib(xout, Rf_install("stat"), stat);
-	Rf_setAttrib(xout, R_DimNamesSymbol, dnms);
-	Rf_setAttrib(xout, R_ClassSymbol, Rf_mkString("stream_stats"));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Sum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Prod,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Maximum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Minimum,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Mean,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Var,int,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<int>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-			break;
-		}
-		case REALSXP:
-		{
-			if ( strcmp(CHAR(STRING_ELT(stat, 0)), "sum") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Sum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "prod") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Prod,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "max") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Maximum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "min") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Minimum,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "mean") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Mean,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
-			{
-				compute(
-					row_scatter_stats{
-						nstream_stats<Var,double,int>::from(xout).fill(),
-						r_vec<int>(group),
-						r_mat<double>(x)},
-					Rf_asInteger(num_threads));
-			}
-			else
-				Rf_error("unsupported summary statistic");
-
-			break;
-		}
-		default:
-			Rf_error("'x' must be integer or double");
-	}
-	UNPROTECT(3);
-	return xout;
 }
 
 //// Test expressions

@@ -18,6 +18,39 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
 SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
+//// Streaming statistics
+//-----------------------
+SEXP do_merge_stats(SEXP x, SEXP y);
+SEXP do_group_stats(SEXP x, SEXP group, SEXP ugroup);
+
+//// Vector statistics
+//-----------------------
+SEXP do_vec_stats(SEXP x, SEXP stat, SEXP offset, SEXP num_threads);
+SEXP do_vec_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group,
+	SEXP ugroup,
+	SEXP offset,
+	SEXP num_threads);
+
+//// Matrix statistics
+//-----------------------
+SEXP do_col_stats(SEXP x, SEXP stat, SEXP num_threads);
+SEXP do_col_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group,
+	SEXP ugroup,
+	SEXP num_threads);
+SEXP do_row_stats(SEXP x, SEXP stat, SEXP num_threads);
+SEXP do_row_group_stats(
+	SEXP x, 
+	SEXP stat, 
+	SEXP group,
+	SEXP ugroup,
+	SEXP num_threads);
+
 //// Search and nearest neighbors
 //--------------------------------
 SEXP do_bsearch(
@@ -83,39 +116,6 @@ SEXP do_peaks_summary(
 	SEXP sizes,
 	SEXP num_threads);
 
-//// Streaming statistics
-//-----------------------
-SEXP do_merge_stats(SEXP x, SEXP y);
-SEXP do_group_stats(SEXP x, SEXP group, SEXP ugroup);
-
-//// Vector statistics
-//-----------------------
-SEXP do_vec_stats(SEXP x, SEXP stat, SEXP offset, SEXP num_threads);
-SEXP do_vec_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group,
-	SEXP ugroup,
-	SEXP offset,
-	SEXP num_threads);
-
-//// Matrix statistics
-//-----------------------
-SEXP do_col_stats(SEXP x, SEXP stat, SEXP num_threads);
-SEXP do_col_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group,
-	SEXP ugroup,
-	SEXP num_threads);
-SEXP do_row_stats(SEXP x, SEXP stat, SEXP num_threads);
-SEXP do_row_group_stats(
-	SEXP x, 
-	SEXP stat, 
-	SEXP group,
-	SEXP ugroup,
-	SEXP num_threads);
-
 //// Test expressions
 //--------------------
 SEXP do_test_expression(SEXP x, SEXP index);
@@ -130,6 +130,17 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
+	// Streaming statistics
+	CALLDEF(do_merge_stats, 2),
+	CALLDEF(do_group_stats, 3),
+	// Vector statistics
+	CALLDEF(do_vec_stats, 4),
+	CALLDEF(do_vec_group_stats, 6),
+	// Matrix statistics
+	CALLDEF(do_col_stats, 3),
+	CALLDEF(do_col_group_stats, 5),
+	CALLDEF(do_row_stats, 3),
+	CALLDEF(do_row_group_stats, 5),
 	// Search and nearest neighbors
 	CALLDEF(do_bsearch, 7),
 	CALLDEF(do_bsearch_aggregate, 8),
@@ -150,17 +161,6 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_peaks_widths, 4),
 	CALLDEF(do_peaks_areas, 3),
 	CALLDEF(do_peaks_summary, 8),
-	// Streaming statistics
-	CALLDEF(do_merge_stats, 2),
-	CALLDEF(do_group_stats, 3),
-	// Vector statistics
-	CALLDEF(do_vec_stats, 4),
-	CALLDEF(do_vec_group_stats, 6),
-	// Matrix statistics
-	CALLDEF(do_col_stats, 3),
-	CALLDEF(do_col_group_stats, 5),
-	CALLDEF(do_row_stats, 3),
-	CALLDEF(do_row_group_stats, 5),
 	// Test expressions
 	CALLDEF(do_test_expression, 2),
 	{NULL, NULL, 0}
