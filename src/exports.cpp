@@ -1391,7 +1391,18 @@ SEXP do_bsearch_aggregate(
 {
 	if ( TYPEOF(query) != TYPEOF(table) )
 		Rf_error("'query' and 'table' must have the same data type");
-	SEXP agg = PROTECT(Rf_allocVector(REALSXP, LENGTH(query)));
+	R_xlen_t xlen = XLENGTH(query);
+	SEXP agg = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, xlen));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, xlen));
+		Rf_setAttrib(agg, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	Rf_setAttrib(agg, Rf_install("nobs"), nobs);
+	Rf_setAttrib(agg, Rf_install("stat"), stat);
+	Rf_setAttrib(agg, R_ClassSymbol, Rf_mkString("stream_stats"));
 	switch(TYPEOF(table))
 	{
 		case INTSXP:
@@ -1400,11 +1411,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Sum,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Sum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1415,11 +1425,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Prod,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Prod,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1430,11 +1439,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Minimum,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Minimum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1445,11 +1453,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Maximum,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Maximum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1460,11 +1467,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Mean,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Mean,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1475,11 +1481,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Var,double,int>::from(agg),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
-						stream_stat<Var,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1494,11 +1499,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Sum,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Sum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1509,11 +1513,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Prod,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Prod,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1524,11 +1527,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Minimum,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Minimum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1539,11 +1541,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Maximum,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Maximum,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1554,11 +1555,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Mean,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Mean,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1569,11 +1569,10 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Var,double,int>::from(agg),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
-						stream_stat<Var,double,int>{},
 						Rf_asReal(tolerance),
 						static_cast<bool>(Rf_asLogical(relative)),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1585,7 +1584,7 @@ SEXP do_bsearch_aggregate(
 		default:
 			Rf_error("'query' and 'table' must be integer or double");
 	}
-	UNPROTECT(1);
+	UNPROTECT(2);
 	return agg;
 }
 
@@ -1743,7 +1742,18 @@ SEXP do_kdsearch_aggregate(
 		Rf_error("length of 'tolerance' must match ncol(table)");
 	if ( LENGTH(relative) != Rf_ncols(table) )
 		Rf_error("length of 'relative' must match ncol(table)");
-	SEXP agg = PROTECT(Rf_allocVector(REALSXP, Rf_nrows(query)));
+	R_xlen_t xlen = Rf_nrows(query);
+	SEXP agg = PROTECT(Rf_allocVector(REALSXP, xlen));
+	SEXP nobs = PROTECT(Rf_allocVector(INTSXP, xlen));
+	if ( strcmp(CHAR(STRING_ELT(stat, 0)), "var") == 0 )
+	{
+		SEXP means = PROTECT(Rf_allocVector(REALSXP, xlen));
+		Rf_setAttrib(agg, Rf_install("mean"), means);
+		UNPROTECT(1);
+	}
+	Rf_setAttrib(agg, Rf_install("nobs"), nobs);
+	Rf_setAttrib(agg, Rf_install("stat"), stat);
+	Rf_setAttrib(agg, R_ClassSymbol, Rf_mkString("stream_stats"));
 	switch(TYPEOF(query))
 	{
 		case INTSXP:
@@ -1752,11 +1762,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Sum,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Sum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1767,11 +1776,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Prod,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Prod,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1782,11 +1790,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Maximum,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Maximum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1797,11 +1804,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Minimum,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Minimum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1812,11 +1818,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Mean,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Mean,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1827,11 +1832,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Var,double,int>::from(agg),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Var,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1846,11 +1850,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Sum,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Sum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1861,11 +1864,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Prod,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Prod,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1876,11 +1878,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Maximum,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Maximum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1891,11 +1892,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Minimum,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Minimum,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1906,11 +1906,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Mean,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Mean,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1921,11 +1920,10 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						r_vec<double>(agg),
+						stream_stats<Var,double,int>::from(agg),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
-						stream_stat<Var,double,int>{},
 						r_vec<double>(tolerance),
 						r_vec<int>(relative),
 						static_cast<Ref>(Rf_asInteger(referent)),
@@ -1937,7 +1935,7 @@ SEXP do_kdsearch_aggregate(
 		default:
 			Rf_error("'query' and 'table' must be integer or double");
 	}
-	UNPROTECT(1);
+	UNPROTECT(2);
 	return agg;
 }
 

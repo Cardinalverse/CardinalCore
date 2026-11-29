@@ -204,18 +204,17 @@ bounds bsearch_range(
 // - Differences <= tolerance are considered matches
 template<Summary S, Num Out, Num In, Num N, Vec L, Vec R>
 void bsearch_aggregate(
-	vec<Out> agg,
+	stream_stats<S,Out,N> agg,
 	const L query,
 	const R table,
 	const vec<In> values,
-	stream_stat<S,Out,N> stat,
 	const double tolerance = 0,
 	const bool relative = false,
 	const Ref referent = Query)
 {
 	for ( ptrdiff_t i = 0; i < query.len; ++i )
 	{
-		stat = {};
+		stream_stat<S,Out,N> stat{};
 		bounds b = bsearch_range(
 			query[i],
 			table,
@@ -223,7 +222,7 @@ void bsearch_aggregate(
 			relative,
 			referent);
 		aggregate{&stat, values}(b);
-		agg[i] = stat.get();
+		agg.set(i, stat);
 	}
 };
 
@@ -259,11 +258,10 @@ struct sorted_searches
 template<Summary S, Num Out, Num In, Num N, Vec L, Vec R>
 struct sorted_aggregates
 {
-	vec<Out> agg;              // out
+	stream_stats<S,Out,N> agg; // out
 	L query;                   // in
 	R table;                   // in
 	vec<In> values;            // in
-	stream_stat<S,Out,N> stat; // in
 	double tolerance;          // in
 	bool relative;             // in
 	Ref referent;              // in
@@ -279,7 +277,6 @@ struct sorted_aggregates
 			query.slice(b),
 			table,
 			values,
-			stat,
 			tolerance,
 			relative,
 			referent);
@@ -655,11 +652,10 @@ struct kd_range_searches
 template<Summary S, Num Out, Num In, Num N, Num T, Vec Tol, Vec Rel>
 struct kd_range_aggregates
 {
-	vec<Out> agg;              // out
+	stream_stats<S,Out,N> agg; // out
 	mat<T> query;              // in
 	kdtree<N,T> tree;          // in
 	vec<In> values;            // in
-	stream_stat<S,Out,N> stat; // in
 	Tol tolerance;             // in
 	Rel relative;              // in
 	Ref referent;              // in
@@ -672,14 +668,14 @@ struct kd_range_aggregates
 		assert(values.ssize() == tree.ssize());
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
-			stat = {};
+			stream_stat<S,Out,N> stat{};
 			tree.range_apply(
 				aggregate{&stat, mask(values)},
 				query.row(i),
 				tolerance,
 				relative,
 				referent);
-			agg[i] = stat.get();
+			agg.set(i, stat);
 		}
 	}
 };

@@ -24,31 +24,31 @@ expect_equal(bsearch(3.0, x, tolerance=0.111, relative_to="query"), 3)
 expect_equal(bsearch(3.0, x, tolerance=0.111, relative_to="table"), 3)
 expect_equal(bsearch((-1):1, numeric(), tolerance=0.1), rep(NA_integer_, 3L))
 
-# bsearch_agg on integers
+# bsearch aggregation on integers
 set.seed(1)
 q <- sort(sample(100, 3))
 x <- sort(sample(100))
 v <- sample(100L)
 f <- function(tol) lapply(q, function(qi) v[which(abs(qi - x) <= tol)])
-expect_equal(bsearch_agg(q, x, v, "sum"), sapply(f(0.0), sum))
-expect_equal(bsearch_agg(q, x, v, "mean"), sapply(f(0.0), mean))
-expect_equal(bsearch_agg(q, x, v, "var"), sapply(f(0.0), var))
-expect_equal(bsearch_agg(q, x, v, "sum", tolerance=5.0), sapply(f(5.0), sum))
-expect_equal(bsearch_agg(q, x, v, "mean", tolerance=5.0), sapply(f(5.0), mean))
-expect_equal(bsearch_agg(q, x, v, "var", tolerance=5.0), sapply(f(5.0), var))
+expect_equal(c(bsearch_agg(q, x, v, "sum")), sapply(f(0.0), sum))
+expect_equal(c(bsearch_agg(q, x, v, "mean")), sapply(f(0.0), mean))
+expect_equal(c(bsearch_agg(q, x, v, "var")), sapply(f(0.0), var))
+expect_equal(c(bsearch_agg(q, x, v, "sum", tolerance=5.0)), sapply(f(5.0), sum))
+expect_equal(c(bsearch_agg(q, x, v, "mean", tolerance=5.0)), sapply(f(5.0), mean))
+expect_equal(c(bsearch_agg(q, x, v, "var", tolerance=5.0)), sapply(f(5.0), var))
 
-# bsearch_agg on doubles
+# bsearch aggregation on doubles
 set.seed(1)
 q <- sort(runif(100))
 x <- sort(runif(100))
 v <- runif(100L)
 f <- function(tol) lapply(q, function(qi) v[which(abs(qi - x) <= tol)])
-expect_equal(bsearch_agg(q, x, v, "sum"), sapply(f(0.0), sum))
-expect_equal(bsearch_agg(q, x, v, "mean"), sapply(f(0.0), mean))
-expect_equal(bsearch_agg(q, x, v, "var"), sapply(f(0.0), var))
-expect_equal(bsearch_agg(q, x, v, "sum", tolerance=5.0), sapply(f(5.0), sum))
-expect_equal(bsearch_agg(q, x, v, "mean", tolerance=5.0), sapply(f(5.0), mean))
-expect_equal(bsearch_agg(q, x, v, "var", tolerance=5.0), sapply(f(5.0), var))
+expect_equal(c(bsearch_agg(q, x, v, "sum")), sapply(f(0.0), sum))
+expect_equal(c(bsearch_agg(q, x, v, "mean")), sapply(f(0.0), mean))
+expect_equal(c(bsearch_agg(q, x, v, "var")), sapply(f(0.0), var))
+expect_equal(c(bsearch_agg(q, x, v, "sum", tolerance=5.0)), sapply(f(5.0), sum))
+expect_equal(c(bsearch_agg(q, x, v, "mean", tolerance=5.0)), sapply(f(5.0), mean))
+expect_equal(c(bsearch_agg(q, x, v, "var", tolerance=5.0)), sapply(f(5.0), var))
 
 # kdtree build
 d1 <- data.frame(
@@ -79,6 +79,12 @@ ks2c <- kdsearch(rbind(c(2,3,3), c(7,2,6)), d1, tolerance=c(2,2,4))
 expect_equal(ks2a[[1L]], c(1L, 11L, 14L))
 expect_equal(ks2b[[1L]], c(2L, 5L, 6L, 8L))
 expect_equal(ks2c, c(ks2a, ks2b))
+
+# kdtree range search aggregation
+ka1 <- kdsearch_agg(t(c(2,3,3)), d1, i1, stat="sum", tolerance=c(2,2,4))
+ka2 <- kdsearch_agg(t(c(7,2,6)), d1, i1, stat="sum", tolerance=c(2,2,4))
+expect_equal(c(ka1), 26)
+expect_equal(c(ka2), 21)
 
 # kdtree knn search
 kn1a <- knnsearch(t(c(2,3,3)), d1, k=3)
