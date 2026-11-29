@@ -116,12 +116,15 @@ match_to_ref <- function(
 {
 	x <- as.matrix(x)
 	tol <- resolve_dx(tolerance, ppm, colnames(x))
-	if ( is.list(ref) ) {
+	if ( is.null(dim(ref)) ) {
+		# handle list ref
+		if ( !is.list(ref) )
+			ref <- list(ref)
 		# check list ref names
 		if ( !is.null(names(ref)) && !is.null(tol$names) ) {
-			rnames <- names(ref)
-			if ( !setequal(rnames, tol$names) )
-				stop("invalid 'ref' names [", paste0(rnames, collapse=", "),
+			refnames <- names(ref)
+			if ( !setequal(refnames, tol$names) )
+				stop("invalid 'ref' names [", paste0(refnames, collapse=", "),
 					"]; expected [", paste0(tol$names, collapse=", "), "]")
 			ref <- ref[tol$names]
 		}
@@ -137,12 +140,13 @@ match_to_ref <- function(
 		}
 		group <- drop(group)
 	} else {
+		# handle matrix ref
 		ref <- as.matrix(ref)
 		# check matrix ref colnames
 		if ( !is.null(names(ref)) && !is.null(tol$names) ) {
-			rnames <- colnames(ref)
-			if ( !setequal(rnames, tol$names) )
-				stop("invalid 'ref' names [", paste0(rnames, collapse=", "),
+			refnames <- colnames(ref)
+			if ( !setequal(refnames, tol$names) )
+				stop("invalid 'ref' names [", paste0(refnames, collapse=", "),
 					"]; expected [", paste0(tol$names, collapse=", "), "]")
 			ref <- ref[tol$names]
 		}

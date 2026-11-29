@@ -89,6 +89,8 @@ set.seed(1)
 n <- 21
 x <- seq(from=0, to=1, length.out=n)
 ref <- sort(runif(5))
-match_to_ref(x, ref)
-match_to_ref(x, list(ref))
+# m <- match_to_ref(x, ref, tolerance=1)
+# m <- match_to_ref(cbind(x, x), list(ref, ref), tolerance=0.1)
+# m <- match_to_ref(cbind(x, x), expand.grid(ref, ref), tolerance=0.1)
+# m <- match_to_ref(cbind(x, x), cbind(ref, ref), tolerance=0.1)
 
