@@ -49,8 +49,7 @@ export(
 	"kdsearch_last",
 	"knnsearch",
 	"argmax",
-	"argmin",
-	"argminmax")
+	"argmin")
 
 export(
 	"roll",
