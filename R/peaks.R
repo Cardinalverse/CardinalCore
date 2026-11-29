@@ -128,7 +128,7 @@ match_to_ref <- function(
 					"]; expected [", paste0(tol$names, collapse=", "), "]")
 			ref <- ref[tol$names]
 		}
-		# match to sparse reference
+		# match to list ref
 		group <- msearch(x, ref, tolerance=tol$dx,
 			relative=tol$relative, relative_to="table", 
 			num.threads=num.threads)
@@ -150,11 +150,14 @@ match_to_ref <- function(
 					"]; expected [", paste0(tol$names, collapse=", "), "]")
 			ref <- ref[tol$names]
 		}
-		# match to dense reference
-		group <- kdsearch_first(x, ref, tolerance=tol$dx,
-			relative=tol$relative, relative_to="table", 
-			num.threads=num.threads)
-		group <- replace(group, is.infinite(group), NA_integer_)
+		# match to matrix ref
+		hits <- kdsearch(x, ref, tolerance=tol$dx,
+			relative=tol$relative, relative_to="table", dissimilarity=TRUE,
+			split=FALSE, num.threads=num.threads)
+		# resolve matches based on dissimilarity
+		best <- argmin(hits$dissimilarity, sizes=hits$counts,
+			collapse=FALSE, num.threads=num.threads)
+		group <- hits$index[best]
 	}
 	group
 }

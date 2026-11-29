@@ -192,8 +192,8 @@ resolve_partition <- function(sizes, x, num.parts = 0L)
 	if ( is.null(sizes) ) {
 		nx <- max(1L, 2L * num.parts)
 		sizes <- ceiling(length(x) / nx)
-	} else if ( any(sizes <= 0L) ) {
-		stop("sizes must be positive")
+	} else if ( any(sizes < 0L) ) {
+		stop("sizes must be non-negative")
 	}
 	if ( length(sizes) == 1L ) {
 		nx <- length(x) %/% sizes

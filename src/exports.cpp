@@ -124,7 +124,7 @@ SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case INTSXP:
 					compute(
 						argmaxs{
-							r_vec<int>(xout),
+							r_vec<int>(xout).fill_na(),
 							r_vecs_pack<int,int>(keys, offset),
 							r_vecs_pack<int,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -132,7 +132,7 @@ SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case REALSXP:
 					compute(
 						argmaxs{
-							r_vec<int>(xout),
+							r_vec<int>(xout).fill_na(),
 							r_vecs_pack<double,int>(keys, offset),
 							r_vecs_pack<int,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -149,7 +149,7 @@ SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case INTSXP:
 					compute(
 						argmaxs{
-							r_vec<double>(xout),
+							r_vec<double>(xout).fill_na(),
 							r_vecs_pack<int,int>(keys, offset),
 							r_vecs_pack<double,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -157,7 +157,7 @@ SEXP do_argmaxs(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case REALSXP:
 					compute(
 						argmaxs{
-							r_vec<double>(xout),
+							r_vec<double>(xout).fill_na(),
 							r_vecs_pack<double,int>(keys, offset),
 							r_vecs_pack<double,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -186,7 +186,7 @@ SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case INTSXP:
 					compute(
 						argmins{
-							r_vec<int>(xout),
+							r_vec<int>(xout).fill_na(),
 							r_vecs_pack<int,int>(keys, offset),
 							r_vecs_pack<int,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -194,7 +194,7 @@ SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case REALSXP:
 					compute(
 						argmins{
-							r_vec<int>(xout),
+							r_vec<int>(xout).fill_na(),
 							r_vecs_pack<double,int>(keys, offset),
 							r_vecs_pack<int,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -211,7 +211,7 @@ SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case INTSXP:
 					compute(
 						argmins{
-							r_vec<double>(xout),
+							r_vec<double>(xout).fill_na(),
 							r_vecs_pack<int,int>(keys, offset),
 							r_vecs_pack<double,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -219,7 +219,7 @@ SEXP do_argmins(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
 				case REALSXP:
 					compute(
 						argmins{
-							r_vec<double>(xout),
+							r_vec<double>(xout).fill_na(),
 							r_vecs_pack<double,int>(keys, offset),
 							r_vecs_pack<double,int>(x, offset)},
 						Rf_asInteger(num_threads));
@@ -1411,7 +1411,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Sum,double,int>::from(agg),
+						stream_stats<Sum,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1425,7 +1425,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Prod,double,int>::from(agg),
+						stream_stats<Prod,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1439,7 +1439,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Minimum,double,int>::from(agg),
+						stream_stats<Minimum,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1453,7 +1453,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Maximum,double,int>::from(agg),
+						stream_stats<Maximum,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1467,7 +1467,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Mean,double,int>::from(agg),
+						stream_stats<Mean,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1481,7 +1481,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Var,double,int>::from(agg),
+						stream_stats<Var,double,int>::from(agg).fill(),
 						r_vec<int>(query),
 						r_vec<int>(table),
 						r_vec<double>(values),
@@ -1499,7 +1499,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Sum,double,int>::from(agg),
+						stream_stats<Sum,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1513,7 +1513,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Prod,double,int>::from(agg),
+						stream_stats<Prod,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1527,7 +1527,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Minimum,double,int>::from(agg),
+						stream_stats<Minimum,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1541,7 +1541,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Maximum,double,int>::from(agg),
+						stream_stats<Maximum,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1555,7 +1555,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Mean,double,int>::from(agg),
+						stream_stats<Mean,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1569,7 +1569,7 @@ SEXP do_bsearch_aggregate(
 			{
 				compute(
 					sorted_aggregates{
-						stream_stats<Var,double,int>::from(agg),
+						stream_stats<Var,double,int>::from(agg).fill(),
 						r_vec<double>(query),
 						r_vec<double>(table),
 						r_vec<double>(values),
@@ -1762,7 +1762,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Sum,double,int>::from(agg),
+						stream_stats<Sum,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1776,7 +1776,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Prod,double,int>::from(agg),
+						stream_stats<Prod,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1790,7 +1790,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Maximum,double,int>::from(agg),
+						stream_stats<Maximum,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1804,7 +1804,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Minimum,double,int>::from(agg),
+						stream_stats<Minimum,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1818,7 +1818,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Mean,double,int>::from(agg),
+						stream_stats<Mean,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1832,7 +1832,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Var,double,int>::from(agg),
+						stream_stats<Var,double,int>::from(agg).fill(),
 						r_mat<int>(query),
 						kdtree<int,int>::from(tree),
 						r_vec<double>(values),
@@ -1850,7 +1850,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Sum,double,int>::from(agg),
+						stream_stats<Sum,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
@@ -1864,7 +1864,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Prod,double,int>::from(agg),
+						stream_stats<Prod,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
@@ -1878,7 +1878,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Maximum,double,int>::from(agg),
+						stream_stats<Maximum,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
@@ -1892,7 +1892,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Minimum,double,int>::from(agg),
+						stream_stats<Minimum,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
@@ -1906,7 +1906,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Mean,double,int>::from(agg),
+						stream_stats<Mean,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
@@ -1920,7 +1920,7 @@ SEXP do_kdsearch_aggregate(
 			{
 				compute(
 					kd_range_aggregates{
-						stream_stats<Var,double,int>::from(agg),
+						stream_stats<Var,double,int>::from(agg).fill(),
 						r_mat<double>(query),
 						kdtree<int,double>::from(tree),
 						r_vec<double>(values),
