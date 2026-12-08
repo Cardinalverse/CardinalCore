@@ -30,12 +30,27 @@ struct vec_ordered : vec_indexed<V,Index,T>
 {
 	T compare(const ptrdiff_t i, const ptrdiff_t j) const noexcept
 	{
-		T lhs = (*this)[i];
-		T rhs = (*this)[j];
-		if ( !is_na(lhs) && !is_na(rhs) )
-			return lhs - rhs ? lhs - rhs : this->index[i] - this->index[j];
+		if constexpr ( Ord<V> )
+		{
+			bool lok = is_valid(this->index, i);
+			bool rok = is_valid(this->index, j);
+			if ( lok && rok )
+			{
+				T cmp = this->data.compare(this->index[i], this->index[j]);
+				return cmp ? cmp : this->index[i] - this->index[j];
+			}
+			else
+				return lok - rok;
+		}
 		else
-			return is_na(lhs) - is_na(rhs);
+		{
+			T lhs = (*this)[i];
+			T rhs = (*this)[j];
+			if ( !is_na(lhs) && !is_na(rhs) )
+				return lhs - rhs ? lhs - rhs : this->index[i] - this->index[j];
+			else
+				return is_na(lhs) - is_na(rhs);
+		}
 	}
 
 	void swap(const ptrdiff_t i, const ptrdiff_t j) noexcept
