@@ -12,6 +12,7 @@ SEXP do_qorder(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
+SEXP do_argsort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
 //// Extrema
 //-----------
@@ -130,6 +131,9 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
+	CALLDEF(do_argsort, 4),
+	CALLDEF(do_argmaxs, 4),
+	CALLDEF(do_argmins, 4),
 	// Streaming statistics
 	CALLDEF(do_merge_stats, 2),
 	CALLDEF(do_group_stats, 3),
@@ -148,9 +152,6 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_kdsearch, 6),
 	CALLDEF(do_kdsearch_aggregate, 8),
 	CALLDEF(do_knnsearch, 5),
-	// Locate extrema
-	CALLDEF(do_argmaxs, 4),
-	CALLDEF(do_argmins, 4),
 	// Signal processing
 	CALLDEF(do_filt1_mean, 2),
 	CALLDEF(do_filt1_conv, 2),

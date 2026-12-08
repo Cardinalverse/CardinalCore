@@ -2,7 +2,7 @@ require(CardinalCore, quietly=TRUE)
 require(tinytest, quietly=TRUE)
 
 # setup
-set.seed(1, kind="default")
+set.seed(1)
 u1 <- as.numeric(sample(100L))
 u2 <- as.numeric(sample(101L))
 u3 <- c(0,1,0,1,0,0,3,2,2,2,4,4,8,2,0,0)

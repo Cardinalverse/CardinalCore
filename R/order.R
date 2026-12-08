@@ -1,4 +1,30 @@
 
+#### Partition
+## -----------
+
+resolve_partition <- function(sizes, x, num.parts = 0L)
+{
+	if ( is.null(sizes) ) {
+		nx <- max(1L, 2L * num.parts)
+		sizes <- ceiling(length(x) / nx)
+	} else if ( any(sizes < 0L) ) {
+		stop("sizes must be non-negative")
+	}
+	if ( length(sizes) == 1L ) {
+		nx <- length(x) %/% sizes
+		remainder <- length(x) %% sizes
+		sizes <- rep.int(sizes, nx)
+		if ( remainder != 0L )
+			sizes <- c(sizes, remainder)
+	}
+	offset <- as.integer(cumsum(c(0L, sizes)))
+	xlen <- offset[length(offset)]
+	if ( xlen != length(x) )
+		stop("sum(sizes) [", xlen, "] and ",
+			"length(x) [", length(x), "] must be equal")
+	offset
+}
+
 #### Quickselect and Quicksort
 ## ----------------------------
 
@@ -11,7 +37,7 @@ qselect <- function(x, k)
 
 qorder <- function(x)
 {
-	.Call(C_do_qorder, x) + 1L
+	.Call(C_do_qorder, x)
 }
 
 #### Median and MAD
@@ -25,6 +51,20 @@ qmedian <- function(x)
 qmad <- function(x, center = qmedian(x), constant = 1.4826)
 {
 	.Call(C_do_qmad, x, center, constant)
+}
+
+#### Ordering
+## ----------
+
+argsort <- function(
+	keys,
+	sizes = NULL,
+	merge = is.null(sizes),
+	num.threads = 0L)
+{
+	merge <- force(merge)
+	offset <- resolve_partition(sizes, keys, num.threads)
+	index <- .Call(C_do_argsort, keys, seq_along(keys), offset, num.threads)
 }
 
 #### Extrema

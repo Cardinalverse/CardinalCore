@@ -40,13 +40,46 @@ struct vec_ordered : vec_indexed<V,Index,T>
 
 	void swap(const ptrdiff_t i, const ptrdiff_t j) noexcept
 	{
-		return this->index.swap(i, j);
+		this->index.swap(i, j);
 	}
 };
 
+// An Ord Vec that compares by keys parallel to the data
+template<Ord V, Ord Keys, Num T = double>
+struct vec_keyed
+{
+	V data;
+	Keys keys;
+
+	ptrdiff_t ssize() const noexcept { return keys.ssize(); }
+
+	T operator[](ptrdiff_t i) const noexcept
+	{
+		return data[i];
+	}
+
+	T compare(const ptrdiff_t i, const ptrdiff_t j) const noexcept
+	{
+		T cmp = keys.compare(i, j);
+		return cmp ? cmp : data.compare(i, j);
+	}
+
+	void swap(const ptrdiff_t i, const ptrdiff_t j) noexcept
+	{
+		data.swap(i, j);
+		keys.swap(i, j);
+	}
+};
+
+//// Ordering utilities
+//-----------------------
+// Utilities supporting sorting and selection
+
+// Maximum of 2 numbers
 template<Num L, Num R>
 L max2(const L x, const R y) noexcept { return x > y ? x : y; }
 
+// Minimum of 2 numbers
 template<Num L, Num R>
 L min2(const L x, const R y) noexcept { return x < y ? x : y; }
 
@@ -57,15 +90,40 @@ T clamp(const T x, const L lo, const R hi) noexcept
 	return min2(max2(x, lo), hi);
 }
 
-//// Quicksort and Quickselect
-//----------------------------
-// Sorting and selection routines
-
 // A safe recusion depth limit for a balanced binary tree
 template<Num T>
 size_t max_depth(T n) {
 	return 1 + std::bit_width(static_cast<size_t>(n));
 }
+
+//// Insertion sort
+//-----------------
+// Sorting small arrays
+
+// Sort an vector x in [b.start, b.stop)
+template<Ord V>
+void isort(V x, bounds b) noexcept
+{
+	for ( ptrdiff_t i = b.start + 1; i < b.stop; ++i )
+	{
+		ptrdiff_t j = i;
+		while ( j > b.start && x.compare(j, j - 1) < 0 )
+		{
+			x.swap(j, j - 1);
+			--j;
+		}
+	}
+}
+
+// Sort a vector x
+template<Ord V>
+void isort(V x) noexcept {
+	isort(x, {0, x.ssize()});
+}
+
+//// Quicksort and Quickselect
+//----------------------------
+// Sorting and selection routines
 
 // Select a pivot and partition range [x[lo]], x[hi]]
 // - All x[i] left of pivot are <= pivot
@@ -104,7 +162,7 @@ ptrdiff_t partition(V x, const ptrdiff_t lo, const ptrdiff_t hi) noexcept
 				pivot = j;
 			else if ( pivot == j )
 				pivot = i;
-			// swap index at i and j
+			// swap items at i and j
 			x.swap(i, j);
 		}
 		else
@@ -132,8 +190,14 @@ void qsort(V x, const bounds b)
 {
 	// invariants
 	assert(b.start <= b.stop);
-	assert(0 <= b.start && b.start < x.ssize());
+	assert(0 <= b.start && b.start <= x.ssize());
 	assert(0 <= b.stop && b.stop <= x.ssize());
+	// check for small array
+	if ( b.stop - b.start <= SMALL_SORT_THRESHOLD )
+	{
+		isort(x, b);
+		return;
+	}
 	// initialize stack
 	ptrdiff_t top = -1;
 	struct frame { ptrdiff_t lo, hi; };
@@ -144,19 +208,10 @@ void qsort(V x, const bounds b)
 	{
 		// pop and partition current subarray
 		frame cur = stack[top--];
+		// check for small subarray
 		if ( cur.hi - cur.lo < SMALL_SORT_THRESHOLD )
 		{
-			// use insertion sort for small subarrays
-			for ( ptrdiff_t i = cur.lo + 1; i <= cur.hi; ++i )
-			{
-				ptrdiff_t j = i;
-				while ( j > cur.lo && x.compare(j, j - 1) < 0 )
-				{
-					x.swap(j, j - 1);
-					--j;
-				}
-			}
-			// skip to next subarray
+			isort(x, {cur.lo, cur.hi + 1});
 			continue;
 		}
 		ptrdiff_t pivot = partition(x, cur.lo, cur.hi);
@@ -182,23 +237,30 @@ void qsort(V x, const bounds b)
 
 // Sort a vector x
 template<Ord V>
-void qsort(V x)
-{ 
+void qsort(V x) { 
 	qsort(x, {0, x.ssize()});
-}
-
-// Sort indices of a vector x in [index[b.start], index[b.stop])
-template<Ord Index, Vec V>
-void qsort_index(Index index, const V x, const bounds b)
-{
-	qsort(vec_ordered<V,Index>{x, index}, b);
 }
 
 // Sort indices of a vector x
 template<Ord Index, Vec V>
-void qsort_index(Index index, const V x)
-{
+void qsort_index(Index index, const V x, const bounds b) {
+	qsort(vec_ordered<V,Index>{x, index}, b);
+}
+
+template<Ord Index, Vec V>
+void qsort_index(Index index, const V x) {
 	qsort_index(index, x, {0, index.ssize()});
+}
+
+// Sort vector x by key
+template<Ord Keys, Ord V>
+void qsort_by_key(Keys keys, V x, const bounds b) {
+	qsort(vec_keyed<V,Keys>{x, keys}, b);
+}
+
+template<Ord Keys, Ord V>
+void qsort_by_key(Keys keys, V x) {
+	qsort_by_key(keys, x, {0, keys.ssize()});
 }
 
 // Select k-th ranked element in vector x in [b.start, b.stop)
@@ -207,7 +269,7 @@ auto qselect(V x, const Rank k, const bounds b) noexcept
 {
 	// invariants
 	assert(b.start <= b.stop);
-	assert(0 <= b.start && b.start < x.ssize());
+	assert(0 <= b.start && b.start <= x.ssize());
 	assert(0 <= b.stop && b.stop <= x.ssize());
 	assert(0 <= k && k < x.ssize());
 	// recursively partition the array
@@ -287,6 +349,31 @@ double qmad(const V x, double center, double constant = 1.4826)
 		return na_value<double>();
 	return constant * qmedian(abs(x - center));
 }
+
+//// Ordering
+//-----------
+
+template<Num T, Num Keys, Num Index>
+struct argsorts
+{
+	vecs_pack<Keys,Index> keys; // out
+	vecs_pack<T,Index> x;       // out
+
+	ptrdiff_t ssize() const { return keys.ssize(); }
+
+	void operator()()
+	{
+		for ( ptrdiff_t i = 0; i < keys.ssize(); ++i )
+		{
+			qsort_by_key(keys.get(i), x.get(i));
+		}
+	}
+
+	void operator()(bounds b, task ctx)
+	{
+		argsorts{keys.slice(b), x.slice(b)}();
+	}
+};
 
 //// Extrema
 //-----------

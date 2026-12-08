@@ -1,6 +1,7 @@
 require(CardinalCore, quietly=TRUE)
 
 # bsearch on integers
+set.seed(1)
 q <- runif(1e4)
 x <- sort(runif(1e6))
 

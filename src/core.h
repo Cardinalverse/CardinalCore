@@ -25,6 +25,9 @@ enum Dim {
 // Half-open [start, stop) index bounds
 struct bounds { ptrdiff_t start, stop; };
 
+// Half-open [start1, start2)[start2, stop) adjacent blocks
+struct blocks { ptrdiff_t start1, start2, stop; };
+
 // Matrix index
 struct mindex { ptrdiff_t row, col; };
 
@@ -655,7 +658,7 @@ template<Num T = double, Vec V>
 constexpr Vec auto slice(const V x, bounds b) noexcept
 {
 	assert(b.start <= b.stop);
-	assert(0 <= b.start && b.start < x.ssize());
+	assert(0 <= b.start && b.start <= x.ssize());
 	assert(0 <= b.stop && b.stop <= x.ssize());
 	return gather(seq{b.start, b.stop - b.start}, x);
 }

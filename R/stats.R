@@ -187,29 +187,6 @@ vec_stats <- function(
 	out
 }
 
-resolve_partition <- function(sizes, x, num.parts = 0L)
-{
-	if ( is.null(sizes) ) {
-		nx <- max(1L, 2L * num.parts)
-		sizes <- ceiling(length(x) / nx)
-	} else if ( any(sizes < 0L) ) {
-		stop("sizes must be non-negative")
-	}
-	if ( length(sizes) == 1L ) {
-		nx <- length(x) %/% sizes
-		remainder <- length(x) %% sizes
-		sizes <- rep.int(sizes, nx)
-		if ( remainder != 0L )
-			sizes <- c(sizes, remainder)
-	}
-	offset <- as.integer(cumsum(c(0L, sizes)))
-	xlen <- offset[length(offset)]
-	if ( xlen != length(x) )
-		stop("sum(sizes) [", xlen, "] and ",
-			"length(x) [", length(x), "] must be equal")
-	offset
-}
-
 #### Matrix statistics
 ## -------------------
 

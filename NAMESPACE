@@ -11,7 +11,10 @@ export(
 	"qselect",
 	"qorder",
 	"qmedian",
-	"qmad")
+	"qmad",
+	"argsort",
+	"argmax",
+	"argmin")
 
 export(
 	"stream_stats",
@@ -47,9 +50,7 @@ export(
 	"kdsearch_agg",
 	"kdsearch_first",
 	"kdsearch_last",
-	"knnsearch",
-	"argmax",
-	"argmin")
+	"knnsearch")
 
 export(
 	"roll",

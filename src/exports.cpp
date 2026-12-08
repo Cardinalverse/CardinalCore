@@ -37,6 +37,7 @@ SEXP do_qorder(SEXP x)
 		default:
 			Rf_error("'x' must be integer or double");
 	}
+	add1(r_vec<int>(index));
 	UNPROTECT(1);
 	return index;
 }
@@ -107,6 +108,68 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 			Rf_error("'x' must be integer or double");
 	}
 	return Rf_ScalarReal(mad);
+}
+
+//// Ordering
+//-----------
+
+SEXP do_argsort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
+{
+	SEXP kout = PROTECT(Rf_duplicate(keys));
+	SEXP xout = PROTECT(Rf_duplicate(x));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argsorts{
+							r_vecs_pack<int,int>(kout, offset),
+							r_vecs_pack<int,int>(xout, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argsorts{
+							r_vecs_pack<double,int>(kout, offset),
+							r_vecs_pack<int,int>(xout, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		case REALSXP:
+		{
+			switch(TYPEOF(keys))
+			{
+				case INTSXP:
+					compute(
+						argsorts{
+							r_vecs_pack<int,int>(kout, offset),
+							r_vecs_pack<double,int>(xout, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				case REALSXP:
+					compute(
+						argsorts{
+							r_vecs_pack<double,int>(kout, offset),
+							r_vecs_pack<double,int>(xout, offset)},
+						Rf_asInteger(num_threads));
+					break;
+				default:
+					Rf_error("'keys' must be integer or double");
+			}
+			break;
+		}
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(2);
+	return xout;
 }
 
 //// Extrema
