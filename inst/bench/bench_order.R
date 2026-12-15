@@ -16,4 +16,16 @@ bench::mark(
 	qorder(keys2),
 	argsort(keys2))
 	
+# find_intervals
+set.seed(1)
+x <- runif(1e7)
+vec <- sort(runif(99))
+
+bench::mark(
+	findInterval(x, vec),
+	find_intervals(x, vec, num.threads=0),
+	find_intervals(x, vec, num.threads=1),
+	find_intervals(x, vec, num.threads=2),
+	find_intervals(x, vec, num.threads=4),
+	find_intervals(x, vec, num.threads=8))
 

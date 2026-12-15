@@ -12,6 +12,7 @@ export(
 	"qorder",
 	"qmedian",
 	"qmad",
+	"find_intervals",
 	"argsort",
 	"argmax",
 	"argmin")

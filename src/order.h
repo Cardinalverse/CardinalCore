@@ -105,9 +105,10 @@ T clamp(const T x, const L lo, const R hi) noexcept
 	return min2(max2(x, lo), hi);
 }
 
-// A safe recusion depth limit for a balanced binary tree
+// Recusion depth limit for a balanced binary tree
 template<Num T>
-size_t max_depth(T n) {
+size_t max_depth(T n)
+{
 	return 1 + std::bit_width(static_cast<size_t>(n));
 }
 
@@ -132,7 +133,8 @@ void isort(V x, bounds b) noexcept
 
 // Sort a vector x
 template<Ord V>
-void isort(V x) noexcept {
+void isort(V x) noexcept
+{
 	isort(x, {0, x.ssize()});
 }
 
@@ -252,29 +254,34 @@ void qsort(V x, const bounds b)
 
 // Sort a vector x
 template<Ord V>
-void qsort(V x) { 
+void qsort(V x)
+{ 
 	qsort(x, {0, x.ssize()});
 }
 
 // Sort indices of a vector x
 template<Ord Index, Vec V>
-void qsort_index(Index index, const V x, const bounds b) {
+void qsort_index(Index index, const V x, const bounds b)
+{
 	qsort(vec_ordered<V,Index>{x, index}, b);
 }
 
 template<Ord Index, Vec V>
-void qsort_index(Index index, const V x) {
+void qsort_index(Index index, const V x)
+{
 	qsort_index(index, x, {0, index.ssize()});
 }
 
-// Sort vector x by key
+// Sort vector x by keys
 template<Ord Keys, Ord V>
-void qsort_by_key(Keys keys, V x, const bounds b) {
+void qsort_by_key(Keys keys, V x, const bounds b)
+{
 	qsort(vec_keyed<V,Keys>{x, keys}, b);
 }
 
 template<Ord Keys, Ord V>
-void qsort_by_key(Keys keys, V x) {
+void qsort_by_key(Keys keys, V x)
+{
 	qsort_by_key(keys, x, {0, keys.ssize()});
 }
 
@@ -364,6 +371,78 @@ double qmad(const V x, double center, double constant = 1.4826)
 		return na_value<double>();
 	return constant * qmedian(abs(x - center));
 }
+
+//// Intervals
+//------------
+
+// Find interval in breaks containing x
+// - If LeftOpen, find the interval where v[i] < x <= v[i + 1]
+// - Otherwise, find the interval where v[i] <= x < v[i + 1]
+// - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[N] = Inf
+template<bool LeftOpen = false, Num Index = ptrdiff_t, Num L, Vec R>
+Index find_interval(const L x, const R breaks) noexcept
+{
+	if ( is_na(x) )
+		return na_value<Index>();
+	if ( breaks.ssize() <= 0 )
+		return 0;
+	Index lo = 0;
+	Index hi = breaks.ssize() - 1;
+	while ( lo < hi && !is_valid(breaks, lo) ) ++lo;
+	while ( lo < hi && !is_valid(breaks, hi) ) --hi;
+	while ( lo < hi )
+	{
+		Index mid = (lo + hi) / 2;
+		if ( !is_valid(breaks, mid) )
+			hi = mid - 1;
+		else if ( x > breaks[mid] )
+			lo = mid + 1;
+		else if ( x < breaks[mid] )
+			hi = mid - 1;
+		else
+			return mid + !LeftOpen;
+	}
+	if ( x < breaks[lo] )
+		return lo;
+	else if ( x > breaks[lo] )
+		return lo + 1;
+	else
+		return lo + !LeftOpen;
+}
+
+// Find interval in breaks containing each x[i] in x
+template<bool LeftOpen = false, Num Index = ptrdiff_t, Vec L, Vec R>
+void find_interval(vec<Index> index, const L x, const R breaks) noexcept
+{
+	for ( ptrdiff_t i = 0; i < x.ssize(); ++i )
+	{
+		index[i] = find_interval<LeftOpen,Index>(x[i], breaks);
+	}
+}
+
+template<Num Index, Num T>
+struct find_intervals
+{
+	vec<Index> index;
+	vec<T> x;
+	vec<T> breaks;
+	bool left_open = false;
+
+	ptrdiff_t ssize() const { return index.ssize(); }
+
+	void operator()()
+	{
+		if ( left_open )
+			find_interval<true>(index, x, breaks);
+		else
+			find_interval<false>(index, x, breaks);
+	}
+
+	void operator()(bounds b, task ctx)
+	{
+		find_intervals{index.slice(b), x.slice(b), breaks, left_open}();
+	}
+};
 
 //// Ordering
 //-----------

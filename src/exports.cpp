@@ -110,6 +110,39 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 	return Rf_ScalarReal(mad);
 }
 
+//// Intervals
+//------------
+
+SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
+{
+	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+			compute(
+				find_intervals{
+					r_vec<int>(index),
+					r_vec<int>(x),
+					r_vec<int>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		case REALSXP:
+			compute(
+				find_intervals{
+					r_vec<int>(index),
+					r_vec<double>(x),
+					r_vec<double>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		default:
+			Rf_error("'keys' must be integer or double");
+	}
+	UNPROTECT(1);
+	return index;
+}
+
 //// Ordering
 //-----------
 

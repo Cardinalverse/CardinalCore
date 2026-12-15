@@ -105,10 +105,12 @@ Index bsearch(
 	const Ref referent = Query,
 	const Index nomatch = na_value<Index>())
 {
-	if ( table.len == 0 )
+	if ( is_na(query) )
+		return nomatch;
+	if ( table.ssize() == 0 )
 		return nomatch;
 	Index lo = 0;
-	Index hi = table.len - 1;
+	Index hi = table.ssize() - 1;
 	while ( lo <= hi )
 	{
 		Index mid = (lo + hi) / 2;
@@ -120,8 +122,8 @@ Index bsearch(
 		else
 			return mid;
 	}
-	lo = clamp(lo, 0, table.len - 1);
-	hi = clamp(hi, 0, table.len - 1);
+	lo = clamp(lo, 0, table.ssize() - 1);
+	hi = clamp(hi, 0, table.ssize() - 1);
 	double dlo = std::fabs(diff(query, table[lo], relative, referent));
 	double dhi = std::fabs(diff(query, table[hi], relative, referent));
 	if ( dlo <= dhi && dlo <= tolerance )
@@ -131,7 +133,7 @@ Index bsearch(
 	return nomatch;
 }
 
-// Binary search for multiple queries in ref
+// Binary search for multiple queries in table
 // - Values of table MUST be sorted (duplicated are accepted)
 // - Differences <= tolerance are considered matches
 // - Default nomatch chosen so nomatch << 0 for signed types
@@ -145,20 +147,15 @@ void bsearch(
 	const Ref referent = Query,
 	const Index nomatch = na_value<Index>())
 {
-	for ( ptrdiff_t i = 0; i < query.len; ++i )
+	for ( ptrdiff_t i = 0; i < query.ssize(); ++i )
 	{
-		if ( is_na(query[i]) )
-			index[i] = nomatch;
-		else
-		{
-			index[i] = bsearch(
-				query[i], 
-				table, 
-				tolerance, 
-				relative, 
-				referent,
-				nomatch);
-		}
+		index[i] = bsearch(
+			query[i], 
+			table, 
+			tolerance, 
+			relative, 
+			referent,
+			nomatch);
 	}
 }
 
@@ -212,7 +209,7 @@ void bsearch_aggregate(
 	const bool relative = false,
 	const Ref referent = Query)
 {
-	for ( ptrdiff_t i = 0; i < query.len; ++i )
+	for ( ptrdiff_t i = 0; i < query.ssize(); ++i )
 	{
 		stream_stat<S,Out,N> stat{};
 		bounds b = bsearch_range(

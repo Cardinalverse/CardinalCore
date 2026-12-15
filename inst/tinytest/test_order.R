@@ -36,6 +36,14 @@ expect_equal(qmad(u3), mad(u3))
 expect_equal(qmad(u4), mad(u3, na.rm=TRUE))
 expect_error(qmad(LETTERS))
 
+# find_intervals
+x <- 2:18
+v <- c(5, 10, 15)
+expect_equal(findInterval(x, v), find_intervals(x, v))
+expect_equal(
+	findInterval(x, v, left.open=TRUE),
+	find_intervals(x, v, left.open=TRUE))
+
 # argmin/argmax
 set.seed(1)
 n <- 100L

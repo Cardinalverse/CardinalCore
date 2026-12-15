@@ -53,6 +53,20 @@ qmad <- function(x, center = qmedian(x), constant = 1.4826)
 	.Call(C_do_qmad, x, center, constant)
 }
 
+#### Intervals
+## -----------
+
+find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
+{
+	if ( is.unsorted(vec) )
+		stop("'vec' must be sorted")
+	if ( is.double(x) && is.integer(vec) )
+		vec <- as.double(vec)
+	if ( is.integer(x) && is.double(vec) )
+		x <- as.double(x)
+	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
+}
+
 #### Ordering
 ## ----------
 

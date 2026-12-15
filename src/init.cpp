@@ -12,6 +12,7 @@ SEXP do_qorder(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
+SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
 SEXP do_argsort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
 //// Extrema
@@ -131,6 +132,7 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
+	CALLDEF(do_find_intervals, 4),
 	CALLDEF(do_argsort, 4),
 	CALLDEF(do_argmaxs, 4),
 	CALLDEF(do_argmins, 4),
