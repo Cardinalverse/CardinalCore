@@ -107,9 +107,21 @@ T clamp(const T x, const L lo, const R hi) noexcept
 
 // Recusion depth limit for a balanced binary tree
 template<Num T>
-size_t max_depth(T n)
+size_t max_depth(T n) noexcept
 {
 	return 1 + std::bit_width(static_cast<size_t>(n));
+}
+
+// Is x unsorted?
+template<Ord V>
+bool is_unsorted(V x) noexcept
+{
+	for ( ptrdiff_t i = 1; i < x.ssize(); ++i )
+	{
+		if ( x.compare(i - 1, i) > 0 )
+			return true;
+	}
+	return false;
 }
 
 //// Insertion sort
@@ -380,7 +392,7 @@ double qmad(const V x, double center, double constant = 1.4826)
 // - Otherwise, find the interval where v[i] <= x < v[i + 1]
 // - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[N] = Inf
 template<bool LeftOpen = false, Num Index = ptrdiff_t, Num L, Vec R>
-Index find_interval(const L x, const R breaks) noexcept
+Index find_interval(const L x, const R breaks, Index init = 0) noexcept
 {
 	if ( is_na(x) )
 		return na_value<Index>();
@@ -388,8 +400,40 @@ Index find_interval(const L x, const R breaks) noexcept
 		return 0;
 	Index lo = 0;
 	Index hi = breaks.ssize() - 1;
+	// find valid boundaries
 	while ( lo < hi && !is_valid(breaks, lo) ) ++lo;
 	while ( lo < hi && !is_valid(breaks, hi) ) --hi;
+	// update boundaries based on hint from init
+	if ( lo < init && init < hi )
+	{
+		if ( x > breaks[init] )
+		{
+			if constexpr ( LeftOpen ) {
+				if ( x <= breaks[init + 1] )
+					return init + 1;
+			}
+			else {
+				if ( x < breaks[init + 1] )
+					return init + 1;
+			}
+			lo = init + 1;
+		}
+		else if ( x < breaks[init] )
+		{
+			if constexpr ( LeftOpen ) {
+				if ( x >= breaks[init - 1] )
+					return init;
+			}
+			else {
+				if ( x > breaks[init - 1] )
+					return init;
+			}
+			hi = init - 1;
+		}
+		else
+			return init + !LeftOpen;
+	}
+	// binary search for x
 	while ( lo < hi )
 	{
 		Index mid = (lo + hi) / 2;
@@ -402,6 +446,7 @@ Index find_interval(const L x, const R breaks) noexcept
 		else
 			return mid + !LeftOpen;
 	}
+	// return interval
 	if ( x < breaks[lo] )
 		return lo;
 	else if ( x > breaks[lo] )
@@ -414,19 +459,23 @@ Index find_interval(const L x, const R breaks) noexcept
 template<bool LeftOpen = false, Num Index = ptrdiff_t, Vec L, Vec R>
 void find_interval(vec<Index> index, const L x, const R breaks) noexcept
 {
+	bool not_sorted = is_unsorted(x);
 	for ( ptrdiff_t i = 0; i < x.ssize(); ++i )
 	{
-		index[i] = find_interval<LeftOpen,Index>(x[i], breaks);
+		if ( i == 0 || not_sorted )
+			index[i] = find_interval<LeftOpen,Index>(x[i], breaks);
+		else
+			index[i] = find_interval<LeftOpen,Index>(x[i], breaks, index[i - 1]);
 	}
 }
 
 template<Num Index, Num T>
 struct find_intervals
 {
-	vec<Index> index;
-	vec<T> x;
-	vec<T> breaks;
-	bool left_open = false;
+	vec<Index> index;       // out
+	vec<T> x;               // in
+	vec<T> breaks;          // in
+	bool left_open = false; // in
 
 	ptrdiff_t ssize() const { return index.ssize(); }
 
