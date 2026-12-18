@@ -1,6 +1,11 @@
 require(CardinalCore, quietly=TRUE)
 require(tinytest, quietly=TRUE)
 
+# grouping
+set.seed(1)
+g <- factor(sample(LETTERS[1:6], 100L, replace=TRUE))
+expect_equal(c(group_contiguous(seq_along(g), g)), c(grouping(g)))
+
 # setup
 set.seed(1)
 u1 <- as.numeric(sample(100L))

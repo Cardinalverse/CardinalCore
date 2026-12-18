@@ -16,6 +16,94 @@
 
 extern "C" {
 
+//// Intervals
+//------------
+
+SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
+{
+	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+			compute(
+				find_intervals{
+					r_vec<int>(index),
+					r_vec<int>(x),
+					r_vec<int>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		case REALSXP:
+			compute(
+				find_intervals{
+					r_vec<int>(index),
+					r_vec<double>(x),
+					r_vec<double>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		default:
+			Rf_error("'keys' must be integer or double");
+	}
+	UNPROTECT(1);
+	return index;
+}
+
+//// Grouping
+//------------
+
+SEXP do_group_contiguous(
+	SEXP x, 
+	SEXP group, 
+	SEXP ugroup, 
+	SEXP offset, 
+	SEXP num_threads)
+{
+	R_xlen_t xlen = XLENGTH(offset) - 1;
+	SEXP xout = PROTECT(Rf_duplicate(x));
+	SEXP counts = PROTECT(Rf_allocMatrix(INTSXP, xlen, XLENGTH(ugroup)));
+	r_vec<int>(counts).fill(0);
+	compute(
+		count_buckets{
+			r_mat<int>(counts),
+			r_vecs_pack<int,int>(group, offset)},
+		Rf_asInteger(num_threads));
+	int * pcounts = INTEGER(counts);
+	ptrdiff_t sum = 0;
+	for ( ptrdiff_t i = 0; i < XLENGTH(counts); ++i )
+	{
+		int pre = pcounts[i];
+		pcounts[i] = sum;
+		sum += pre;
+	}
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+			compute(
+				scatter_buckets{
+					r_mat<int>(counts),
+					r_vec<int>(xout),
+					r_vecs_pack<int,int>(x, offset),
+					r_vecs_pack<int,int>(group, offset)},
+				Rf_asInteger(num_threads));
+			break;
+		case REALSXP:
+			compute(
+				scatter_buckets{
+					r_mat<int>(counts),
+					r_vec<double>(xout),
+					r_vecs_pack<double,int>(x, offset),
+					r_vecs_pack<int,int>(group, offset)},
+				Rf_asInteger(num_threads));
+			break;
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	Rf_setAttrib(xout, Rf_install("offset"), counts);
+	UNPROTECT(2);
+	return xout;
+}
+
 //// Quicksort and Quickselect
 //----------------------------
 
@@ -108,39 +196,6 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 			Rf_error("'x' must be integer or double");
 	}
 	return Rf_ScalarReal(mad);
-}
-
-//// Intervals
-//------------
-
-SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
-{
-	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-			compute(
-				find_intervals{
-					r_vec<int>(index),
-					r_vec<int>(x),
-					r_vec<int>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
-				Rf_asInteger(num_threads));
-			break;
-		case REALSXP:
-			compute(
-				find_intervals{
-					r_vec<int>(index),
-					r_vec<double>(x),
-					r_vec<double>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
-				Rf_asInteger(num_threads));
-			break;
-		default:
-			Rf_error("'keys' must be integer or double");
-	}
-	UNPROTECT(1);
-	return index;
 }
 
 //// Ordering

@@ -1,6 +1,36 @@
 
-#### Partition
+#### Intervals
 ## -----------
+
+find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
+{
+	if ( is.unsorted(vec) )
+		stop("'vec' must be sorted")
+	if ( is.double(x) && is.integer(vec) )
+		vec <- as.double(vec)
+	if ( is.integer(x) && is.double(vec) )
+		x <- as.double(x)
+	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
+}
+
+#### Grouping
+## ----------
+
+group_contiguous <- function(x, group, reorder = TRUE, sizes = NULL, num.threads = 0L)
+{
+	if ( length(group) != NROW(x) )
+		stop("length(group) [", length(group), "] and ",
+			"NROW(x) [", NROW(x), "] must be equal")
+	if ( is.factor(group) ) {
+		ugroup <- levels(group)
+		group <- as.integer(group) - 1L
+	} else {
+		ugroup <- if (reorder) sort(unique(group)) else unique(group)
+		group <- as.integer(match(group, ugroup)) - 1L
+	}
+	offset <- resolve_partition(sizes, x, num.threads)
+	.Call(C_do_group_contiguous, x, group, ugroup, offset, num.threads)
+}
 
 resolve_partition <- function(sizes, x, num.parts = 0L)
 {
@@ -53,32 +83,28 @@ qmad <- function(x, center = qmedian(x), constant = 1.4826)
 	.Call(C_do_qmad, x, center, constant)
 }
 
-#### Intervals
-## -----------
-
-find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
-{
-	if ( is.unsorted(vec) )
-		stop("'vec' must be sorted")
-	if ( is.double(x) && is.integer(vec) )
-		vec <- as.double(vec)
-	if ( is.integer(x) && is.double(vec) )
-		x <- as.double(x)
-	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
-}
-
 #### Ordering
 ## ----------
 
 argsort <- function(
 	keys,
+	splitters = NULL,
 	sizes = NULL,
 	merge = is.null(sizes),
 	num.threads = 0L)
 {
 	merge <- force(merge)
 	offset <- resolve_partition(sizes, keys, num.threads)
-	index <- .Call(C_do_argsort, keys, seq_along(keys), offset, num.threads)
+	if ( is.null(splitters) )
+		splitters <- offset[c(-1L, -length(offset))]
+	v <- sort(keys[splitters])
+	ugroup <- as.character(seq_len(length(splitters) + 1L))
+	group <- find_intervals(keys, v, num.threads=num.threads)
+	index <- seq_along(group)
+	index <- .Call(C_do_group_contiguous, index, group, ugroup, offset, 0L)
+	offset <- attr(index, "offset")
+	offset <- as.integer(c(0L, offset[nrow(offset),,drop=TRUE]))
+	.Call(C_do_argsort, keys[index], c(index), offset, num.threads)
 }
 
 #### Extrema

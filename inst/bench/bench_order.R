@@ -7,15 +7,22 @@ keys2 <- sort(keys)
 
 bench::mark(
 	order(keys),
-	qorder(keys),
-	argsort(keys))
+	argsort(keys, num.threads=0),
+	argsort(keys, num.threads=1),
+	argsort(keys, num.threads=2),
+	argsort(keys, num.threads=4),
+	argsort(keys, num.threads=8))
 	
-
 bench::mark(
 	order(keys2),
 	qorder(keys2),
 	argsort(keys2))
 	
+v <- sort(keys[sample(length(keys), 10L)])
+bench::mark(find_intervals(keys, v, num.threads=8))
+bench::mark(argsort(keys, num.threads=8))
+bench::mark(
+
 # find_intervals
 set.seed(1)
 x <- runif(1e7)

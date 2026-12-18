@@ -8,11 +8,17 @@ extern "C" {
 
 //// Sort and order
 //------------------
+SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
+SEXP do_group_contiguous(
+	SEXP x,
+	SEXP group, 
+	SEXP ugroup,
+	SEXP offset, 
+	SEXP num_threads);
 SEXP do_qorder(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
-SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
 SEXP do_argsort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
 //// Extrema
@@ -128,11 +134,12 @@ SEXP do_test_expression(SEXP x, SEXP index);
 
 static const R_CallMethodDef callMethods[] = {
 	// Sort and order
+	CALLDEF(do_find_intervals, 4),
+	CALLDEF(do_group_contiguous, 5),
 	CALLDEF(do_qselect, 2),
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
-	CALLDEF(do_find_intervals, 4),
 	CALLDEF(do_argsort, 4),
 	CALLDEF(do_argmaxs, 4),
 	CALLDEF(do_argmins, 4),

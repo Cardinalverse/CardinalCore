@@ -124,6 +124,209 @@ bool is_unsorted(V x) noexcept
 	return false;
 }
 
+//// Intervals
+//------------
+
+// Find interval in breaks containing x
+// - If LeftOpen, find the interval where v[i] < x <= v[i + 1]
+// - Otherwise, find the interval where v[i] <= x < v[i + 1]
+// - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[N] = Inf
+template<bool LeftOpen = false, Num Index = ptrdiff_t, Num L, Vec R>
+Index find_interval(const L x, const R breaks, Index init = 0) noexcept
+{
+	if ( is_na(x) )
+		return na_value<Index>();
+	if ( breaks.ssize() <= 0 )
+		return 0;
+	Index lo = 0;
+	Index hi = breaks.ssize() - 1;
+	// find valid boundaries
+	while ( lo < hi && !is_valid(breaks, lo) ) ++lo;
+	while ( lo < hi && !is_valid(breaks, hi) ) --hi;
+	// update boundaries based on hint from init
+	if ( lo < init && init < hi )
+	{
+		if ( x > breaks[init] )
+		{
+			if constexpr ( LeftOpen ) {
+				if ( x <= breaks[init + 1] )
+					return init + 1;
+			}
+			else {
+				if ( x < breaks[init + 1] )
+					return init + 1;
+			}
+			lo = init + 1;
+		}
+		else if ( x < breaks[init] )
+		{
+			if constexpr ( LeftOpen ) {
+				if ( x >= breaks[init - 1] )
+					return init;
+			}
+			else {
+				if ( x > breaks[init - 1] )
+					return init;
+			}
+			hi = init - 1;
+		}
+		else
+			return init + !LeftOpen;
+	}
+	// binary search for x
+	while ( lo < hi )
+	{
+		Index mid = (lo + hi) / 2;
+		if ( !is_valid(breaks, mid) )
+			hi = mid - 1;
+		else if ( x > breaks[mid] )
+			lo = mid + 1;
+		else if ( x < breaks[mid] )
+			hi = mid - 1;
+		else
+			return mid + !LeftOpen;
+	}
+	// return interval
+	if ( x < breaks[lo] )
+		return lo;
+	else if ( x > breaks[lo] )
+		return lo + 1;
+	else
+		return lo + !LeftOpen;
+}
+
+// Find interval in breaks containing each x[i] in x
+template<bool LeftOpen = false, Num Index = ptrdiff_t, Vec L, Vec R>
+void find_interval(vec<Index> index, const L x, const R breaks) noexcept
+{
+	bool not_sorted = is_unsorted(x);
+	for ( ptrdiff_t i = 0; i < x.ssize(); ++i )
+	{
+		if ( i == 0 || not_sorted )
+			index[i] = find_interval<LeftOpen,Index>(x[i], breaks);
+		else
+			index[i] = find_interval<LeftOpen,Index>(x[i], breaks, index[i - 1]);
+	}
+}
+
+template<Num Index, Num T>
+struct find_intervals
+{
+	vec<Index> index;       // out
+	vec<T> x;               // in
+	vec<T> breaks;          // in
+	bool left_open = false; // in
+
+	ptrdiff_t ssize() const { return index.ssize(); }
+
+	void operator()()
+	{
+		if ( left_open )
+			find_interval<true>(index, x, breaks);
+		else
+			find_interval<false>(index, x, breaks);
+	}
+
+	void operator()(bounds b, task ctx)
+	{
+		find_intervals{index.slice(b), x.slice(b), breaks, left_open}();
+	}
+};
+
+//// Bucket sort
+//--------------
+
+template<Num Index, Dim Buckets = Cols>
+struct count_buckets
+{
+	mat<Index> count;              // out
+	vecs_pack<Index,Index> bucket; // in
+
+	ptrdiff_t ssize() const { return bucket.ssize(); }
+
+	void operator()()
+	{
+		for ( ptrdiff_t i = 0; i < ssize(); ++i )
+		{
+			vec<Index> _bucket = bucket.get(i);
+			if constexpr ( Buckets == Cols )
+			{
+				vec<Index> _count = count.row(i);
+				for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
+					_count[_bucket[j]]++;
+			}
+			else
+			{
+				vec<Index> _count = count.col(i);
+				for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
+					_count[_bucket[j]]++;
+			}
+		}
+	}
+
+	void operator()(bounds b, task ctx)
+	{
+		if constexpr ( Buckets == Cols )
+			count_buckets{count.slice_rows(b), bucket.slice(b)}();
+		else
+			count_buckets{count.slice_cols(b), bucket.slice(b)}();
+	}
+};
+
+template<Num Index, Num T, Dim Buckets = Cols>
+struct scatter_buckets
+{
+	mat<Index> offset;             // out
+	vec<T> dst;                    // out
+	vecs_pack<T,Index> src;        // in
+	vecs_pack<Index,Index> bucket; // in
+
+	ptrdiff_t ssize() const { return bucket.ssize(); }
+
+	void operator()()
+	{
+		for ( ptrdiff_t i = 0; i < ssize(); ++i )
+		{
+			vec<T> _src = src.get(i);
+			vec<Index> _bucket = bucket.get(i);
+			if constexpr ( Buckets == Cols )
+			{
+				vec<Index> _offset = offset.row(i);
+				for ( ptrdiff_t j = 0; j < _src.len; ++j )
+					dst[_offset[_bucket[j]]++] = _src[j];
+			}
+			else
+			{
+				vec<Index> _offset = offset.col(i);
+				for ( ptrdiff_t j = 0; j < _src.len; ++j )
+					dst[_offset[_bucket[j]]++] = _src[j];
+			}
+		}
+	}
+
+	void operator()(bounds b, task ctx)
+	{
+		if constexpr ( Buckets == Cols )
+		{
+			scatter_buckets{
+				.offset = offset.slice_rows(b),
+				.dst = dst,
+				.src = src.slice(b),
+				.bucket = bucket.slice(b),
+			}();
+		}
+		else
+		{
+			scatter_buckets{
+				.offset = offset.slice_cols(b),
+				.dst = dst,
+				.src = src.slice(b),
+				.bucket = bucket.slice(b),
+			}();
+		}
+	}
+};
+
 //// Insertion sort
 //-----------------
 // Sorting small arrays
@@ -383,115 +586,6 @@ double qmad(const V x, double center, double constant = 1.4826)
 		return na_value<double>();
 	return constant * qmedian(abs(x - center));
 }
-
-//// Intervals
-//------------
-
-// Find interval in breaks containing x
-// - If LeftOpen, find the interval where v[i] < x <= v[i + 1]
-// - Otherwise, find the interval where v[i] <= x < v[i + 1]
-// - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[N] = Inf
-template<bool LeftOpen = false, Num Index = ptrdiff_t, Num L, Vec R>
-Index find_interval(const L x, const R breaks, Index init = 0) noexcept
-{
-	if ( is_na(x) )
-		return na_value<Index>();
-	if ( breaks.ssize() <= 0 )
-		return 0;
-	Index lo = 0;
-	Index hi = breaks.ssize() - 1;
-	// find valid boundaries
-	while ( lo < hi && !is_valid(breaks, lo) ) ++lo;
-	while ( lo < hi && !is_valid(breaks, hi) ) --hi;
-	// update boundaries based on hint from init
-	if ( lo < init && init < hi )
-	{
-		if ( x > breaks[init] )
-		{
-			if constexpr ( LeftOpen ) {
-				if ( x <= breaks[init + 1] )
-					return init + 1;
-			}
-			else {
-				if ( x < breaks[init + 1] )
-					return init + 1;
-			}
-			lo = init + 1;
-		}
-		else if ( x < breaks[init] )
-		{
-			if constexpr ( LeftOpen ) {
-				if ( x >= breaks[init - 1] )
-					return init;
-			}
-			else {
-				if ( x > breaks[init - 1] )
-					return init;
-			}
-			hi = init - 1;
-		}
-		else
-			return init + !LeftOpen;
-	}
-	// binary search for x
-	while ( lo < hi )
-	{
-		Index mid = (lo + hi) / 2;
-		if ( !is_valid(breaks, mid) )
-			hi = mid - 1;
-		else if ( x > breaks[mid] )
-			lo = mid + 1;
-		else if ( x < breaks[mid] )
-			hi = mid - 1;
-		else
-			return mid + !LeftOpen;
-	}
-	// return interval
-	if ( x < breaks[lo] )
-		return lo;
-	else if ( x > breaks[lo] )
-		return lo + 1;
-	else
-		return lo + !LeftOpen;
-}
-
-// Find interval in breaks containing each x[i] in x
-template<bool LeftOpen = false, Num Index = ptrdiff_t, Vec L, Vec R>
-void find_interval(vec<Index> index, const L x, const R breaks) noexcept
-{
-	bool not_sorted = is_unsorted(x);
-	for ( ptrdiff_t i = 0; i < x.ssize(); ++i )
-	{
-		if ( i == 0 || not_sorted )
-			index[i] = find_interval<LeftOpen,Index>(x[i], breaks);
-		else
-			index[i] = find_interval<LeftOpen,Index>(x[i], breaks, index[i - 1]);
-	}
-}
-
-template<Num Index, Num T>
-struct find_intervals
-{
-	vec<Index> index;       // out
-	vec<T> x;               // in
-	vec<T> breaks;          // in
-	bool left_open = false; // in
-
-	ptrdiff_t ssize() const { return index.ssize(); }
-
-	void operator()()
-	{
-		if ( left_open )
-			find_interval<true>(index, x, breaks);
-		else
-			find_interval<false>(index, x, breaks);
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		find_intervals{index.slice(b), x.slice(b), breaks, left_open}();
-	}
-};
 
 //// Ordering
 //-----------
