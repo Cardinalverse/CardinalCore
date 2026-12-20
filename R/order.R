@@ -58,16 +58,21 @@ resolve_partition <- function(sizes, x, num.parts = 0L)
 #### Quickselect and Quicksort
 ## ----------------------------
 
+qorder <- function(x)
+{
+	.Call(C_do_qorder, x)
+}
+
+qsort <- function(x)
+{
+	.Call(C_do_qsort, x)
+}
+
 qselect <- function(x, k)
 {
 	if ( any(k < 1L | k > length(x)) )
 		stop("k includes out of bounds subscripts")
 	.Call(C_do_qselect, x, as.integer(k - 1L))
-}
-
-qorder <- function(x)
-{
-	.Call(C_do_qorder, x)
 }
 
 #### Median and MAD

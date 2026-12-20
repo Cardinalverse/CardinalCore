@@ -124,8 +124,8 @@ bool is_unsorted(V x) noexcept
 	return false;
 }
 
-//// Intervals
-//------------
+//// Bucket sort
+//--------------
 
 // Find interval in breaks containing x
 // - If LeftOpen, find the interval where v[i] < x <= v[i + 1]
@@ -232,9 +232,6 @@ struct find_intervals
 		find_intervals{index.slice(b), x.slice(b), breaks, left_open}();
 	}
 };
-
-//// Bucket sort
-//--------------
 
 template<Num Index, Dim Buckets = Cols>
 struct count_buckets
@@ -357,7 +354,7 @@ void isort(V x) noexcept
 //----------------------------
 // Sorting and selection routines
 
-// Select a pivot and partition range [x[lo]], x[hi]]
+// Select a pivot and partition range [x[lo], x[hi]]
 // - All x[i] left of pivot are <= pivot
 // - All x[i] right of pivot are >= pivot
 // - Returns the pivot
@@ -368,52 +365,35 @@ ptrdiff_t partition(V x, const ptrdiff_t lo, const ptrdiff_t hi) noexcept
 	assert(lo <= hi);
 	assert(0 <= lo && lo < x.ssize());
 	assert(0 <= hi && hi < x.ssize());
-	// find pivot by median of 1st/mid/last
-	ptrdiff_t pivot = (lo + hi) / 2;
-	if ( x.compare(pivot, lo) < 0 )
-		x.swap(pivot, lo);
-	if ( x.compare(pivot, hi) > 0 ) {
-		x.swap(pivot, hi);
-		if ( x.compare(pivot, lo) < 0 )
-			x.swap(pivot, lo);
-	}
-	// lo and hi are now partitioned so skip them
-	ptrdiff_t i = lo + 1;
-	ptrdiff_t j = hi - 1;
+	// Sedgewick's median of 1st/mid/last
+	ptrdiff_t mid = (lo + hi) / 2;
+	if ( x.compare(mid, lo) < 0 ) x.swap(mid, lo);
+	if ( x.compare(hi, lo) < 0 ) x.swap(hi, lo);
+	if ( x.compare(hi, mid) < 0 ) x.swap(hi, mid);
+	// if n <= 3 then return early
+	if ( hi - lo < 3 ) return mid;
+	ptrdiff_t p = hi - 1;
+	// park pivot
+	x.swap(mid, p);
+	// prepare pointers
+	ptrdiff_t i = lo;
+	ptrdiff_t j = p;
 	// use Hoare's partition method
-	do {
+	while(true)
+	{
 		// find next item not less than pivot
-		while ( x.compare(i, pivot) < 0 ) ++i;
+		while ( x.compare(++i, p) < 0 ) {};
 		// find next item not greater than pivot
-		while ( x.compare(j, pivot) > 0 ) --j;
-		// swap items (only if pointers haven't crossed)
-		if ( i < j )
-		{
-			// swap pivot (if necessary)
-			if ( pivot == i )
-				pivot = j;
-			else if ( pivot == j )
-				pivot = i;
-			// swap items at i and j
-			x.swap(i, j);
-		}
-		else
-		{
-			// allow pointers to cross
-			if ( i == j )
-			{
-				++i;
-				--j;
-			}
-			// handle duplicate indices
-			else
-			{
-				if ( i != pivot ) ++i;
-				if ( j != pivot ) --j;
-			}
-		}
-	} while (i <= j);
-	return pivot;
+		while ( x.compare(--j, p) > 0 ) {};
+		// check if pointers crossed
+		if ( i >= j ) break;
+		// swap pointers
+		x.swap(i, j);
+	}
+	// swap pivot to final position
+	x.swap(i, p);
+	// return index
+	return i;
 }
 
 // Sort an vector x in [b.start, b.stop)
@@ -446,23 +426,23 @@ void qsort(V x, const bounds b)
 			isort(x, {cur.lo, cur.hi + 1});
 			continue;
 		}
-		ptrdiff_t pivot = partition(x, cur.lo, cur.hi);
+		ptrdiff_t p = partition(x, cur.lo, cur.hi);
 		// push larger subarray then smaller subarray
-		if ( pivot - cur.lo < cur.hi - pivot )
+		if ( p - cur.lo < cur.hi - p )
 		{
 			// left < right => push right, then left
-			if ( pivot + 1 < cur.hi )
-				stack[++top] = {pivot + 1, cur.hi};
-			if ( pivot - 1 > cur.lo )
-				stack[++top] = {cur.lo, pivot - 1};
+			if ( p + 1 < cur.hi )
+				stack[++top] = {p + 1, cur.hi};
+			if ( p - 1 > cur.lo )
+				stack[++top] = {cur.lo, p - 1};
 		}
 		else
 		{
 			// left > right => push left, then right
-			if ( pivot - 1 > cur.lo )
-				stack[++top] = {cur.lo, pivot - 1};
-			if ( pivot + 1 < cur.hi )
-				stack[++top] = {pivot + 1, cur.hi};
+			if ( p - 1 > cur.lo )
+				stack[++top] = {cur.lo, p - 1};
+			if ( p + 1 < cur.hi )
+				stack[++top] = {p + 1, cur.hi};
 		}
 	}
 }
@@ -515,14 +495,14 @@ auto qselect(V x, const Rank k, const bounds b) noexcept
 	do {
 		if ( lo == hi )
 			return x[lo];
-		ptrdiff_t pivot = partition(x, lo, hi);
+		ptrdiff_t p = partition(x, lo, hi);
 		// return k-th element or partition again
-		if ( k == pivot )
+		if ( k == p )
 			return x[k];
-		else if ( k < pivot )
-			hi = pivot - 1;
+		else if ( k < p )
+			hi = p - 1;
 		else
-			lo = pivot + 1;
+			lo = p + 1;
 	}
 	while (true);
 }

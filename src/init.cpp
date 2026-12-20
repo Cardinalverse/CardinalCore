@@ -16,6 +16,7 @@ SEXP do_group_contiguous(
 	SEXP offset, 
 	SEXP num_threads);
 SEXP do_qorder(SEXP x);
+SEXP do_qsort(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
@@ -136,8 +137,9 @@ static const R_CallMethodDef callMethods[] = {
 	// Sort and order
 	CALLDEF(do_find_intervals, 4),
 	CALLDEF(do_group_contiguous, 5),
-	CALLDEF(do_qselect, 2),
 	CALLDEF(do_qorder, 1),
+	CALLDEF(do_qsort, 1),
+	CALLDEF(do_qselect, 2),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
 	CALLDEF(do_argsort, 4),

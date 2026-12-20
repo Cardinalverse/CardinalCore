@@ -13,12 +13,12 @@ u2 <- as.numeric(sample(101L))
 u3 <- c(0,1,0,1,0,0,3,2,2,2,4,4,8,2,0,0)
 u4 <- c(0,1,NA,1,0,0,3,2,2,NA,4,4,8,2,0,0)
 
-# qselect
-expect_equal(qselect(u1, c(1L, 100L)), c(min(u1), max(u1)))
-expect_equal(qselect(u2, c(1L, 51L)), c(min(u1), median(u2)))
-expect_equal(qselect(u3, c(1L, 8L, 9L, 16L)), c(0, 1, 2, 8))
-expect_equal(qselect(u4, c(1L, 8L, 9L, 16L)), c(0, 2, 2, NA_real_))
-expect_error(qselect(LETTERS, 1L))
+# qsort
+expect_equal(qsort(u1), sort(u1))
+expect_equal(qsort(u2), sort(u2))
+expect_equal(qsort(u3), sort(u3))
+expect_equal(qsort(u4), sort(u4, na.last=TRUE))
+expect_error(qsort(LETTERS))
 
 # qorder
 expect_equal(qorder(u1), order(u1))
@@ -26,6 +26,13 @@ expect_equal(qorder(u2), order(u2))
 expect_equal(qorder(u3), order(u3))
 expect_equal(qorder(u4), order(u4))
 expect_error(qorder(LETTERS))
+
+# qselect
+expect_equal(qselect(u1, c(1L, 100L)), c(min(u1), max(u1)))
+expect_equal(qselect(u2, c(1L, 51L)), c(min(u1), median(u2)))
+expect_equal(qselect(u3, c(1L, 8L, 9L, 16L)), c(0, 1, 2, 8))
+expect_equal(qselect(u4, c(1L, 8L, 9L, 16L)), c(0, 2, 2, NA_real_))
+expect_error(qselect(LETTERS, 1L))
 
 # qmedian
 expect_equal(qmedian(u1), median(u1))

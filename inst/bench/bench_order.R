@@ -2,8 +2,13 @@ require(CardinalCore, quietly=TRUE)
 
 # ordering on doubles
 set.seed(1)
-keys <- runif(1e7)
+keys <- runif(1e5)
+qsort(keys)
+
+# keys <- runif(1e7)
 keys2 <- sort(keys)
+bench::mark(sort(keys), qsort(keys))
+bench::mark(order(keys), qorder(keys))
 
 bench::mark(
 	order(keys),

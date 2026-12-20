@@ -107,6 +107,24 @@ SEXP do_group_contiguous(
 //// Quicksort and Quickselect
 //----------------------------
 
+SEXP do_qsort(SEXP x)
+{
+	SEXP xout = PROTECT(Rf_duplicate(x));
+	switch(TYPEOF(xout))
+	{
+		case INTSXP:
+			qsort(r_vec<int>(xout));
+			break;
+		case REALSXP:
+			qsort(r_vec<double>(xout));
+			break;
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	UNPROTECT(1);
+	return xout;
+}
+
 SEXP do_qorder(SEXP x)
 {
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, LENGTH(x)));
