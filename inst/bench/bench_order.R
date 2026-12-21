@@ -6,6 +6,7 @@ keys <- runif(1e6)
 keys2 <- sort(keys)
 bench::mark(sort(keys), qsort(keys))
 bench::mark(order(keys), qorder(keys))
+bench::mark(median(keys), qmedian(keys))
 
 bench::mark(
 	order(keys),

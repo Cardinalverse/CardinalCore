@@ -152,9 +152,9 @@ void isort(V x) noexcept
 	isort(x, {0, x.ssize()});
 }
 
-//// Quicksort and Quickselect
-//----------------------------
-// Sorting and selection routines
+//// QuickSort
+//------------
+// Pivot-based comparison sorting
 
 // Select a pivot and partition range [x[lo], x[hi]]
 // - All x[i] left of pivot are <= pivot
@@ -282,6 +282,10 @@ void qsort_by_key(Keys keys, V x)
 	qsort_by_key(keys, x, {0, keys.ssize()});
 }
 
+//// QuickSelect
+//--------------
+// Pivot-based comparison selection
+
 // Select k-th ranked element in vector x in [b.start, b.stop)
 template<Ord V, Num Rank>
 auto qselect(V x, const Rank k, const bounds b) noexcept
@@ -316,20 +320,6 @@ auto qselect(V x, const Rank k) noexcept
 	return qselect(x, k, {0, x.ssize()});
 }
 
-// Select k-th ranked index of vector x in [index[b.start], index[b.stop])
-template<Ord Index, Vec V, Num Rank>
-auto qselect_index(Index index, const V x, const Rank k, const bounds b) noexcept
-{
-	return qselect(vec_ordered<V,Index>{x, index}, k, b);
-}
-
-// Select k-th ranked index of vector x
-template<Ord Index, Vec V, Num Rank>
-auto qselect_index(Index index, const V x, const Rank k) noexcept
-{
-	return qselect(vec_ordered<V,Index>{x, index}, k, {0, index.ssize()});
-}
-
 //// Median and MAD
 //-----------------
 
@@ -341,21 +331,21 @@ double qmedian(const V x)
 	if ( x.ssize() == 0 )
 		return na_value<double>();
 	// initialize index
-	local_vec<ptrdiff_t> index{x.ssize()};
-	index.fill_seq();
+	local_vec<typeof_vec<V>> xout{x.ssize()};
+	xout.assign(x);
 	// find count of non-NA items
 	ptrdiff_t n = nobs(mask(x));
 	// compute median
 	ptrdiff_t k = n / 2;
 	if ( n % 2 == 0 )
 	{
-		double m1 = qselect_index(index.borrow(), x, k - 1);
-		double m2 = qselect_index(index.borrow(), x, k);
+		double m1 = qselect(xout.borrow(), k - 1);
+		double m2 = qselect(xout.borrow(), k);
 		return 0.5 * (m1 + m2);
 	}
 	else
 	{
-		return qselect_index(index.borrow(), x, k);
+		return qselect(xout.borrow(), k);
 	}
 }
 

@@ -131,14 +131,10 @@ SEXP do_qorder(SEXP x)
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
-			qsort_index(
-				r_vec<int>(index).fill_seq(),
-				r_vec<int>(x));
+			qsort_index(r_vec<int>(index).fill_seq(), r_vec<int>(x));
 			break;
 		case REALSXP:
-			qsort_index(
-				r_vec<int>(index).fill_seq(),
-				r_vec<double>(x));
+			qsort_index(r_vec<int>(index).fill_seq(), r_vec<double>(x));
 			break;
 		default:
 			Rf_error("'x' must be integer or double");
@@ -150,30 +146,23 @@ SEXP do_qorder(SEXP x)
 
 SEXP do_qselect(SEXP x, SEXP k)
 {
-	SEXP order = PROTECT(Rf_allocVector(TYPEOF(x), LENGTH(k)));
-	SEXP index = PROTECT(Rf_allocVector(INTSXP, LENGTH(x)));
+	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), LENGTH(k)));
 	for ( R_len_t i = 0; i < LENGTH(k); ++i )
 	{
 		switch(TYPEOF(x))
 		{
 			case INTSXP:
-				INTEGER(order)[i] = qselect_index(
-					r_vec<int>(index).fill_seq(),
-					r_vec<int>(x),
-					INTEGER_ELT(k, i));
+				INTEGER(xout)[i] = qselect(r_vec<int>(x), INTEGER_ELT(k, i));
 				break;
 			case REALSXP:
-				REAL(order)[i] = qselect_index(
-					r_vec<int>(index).fill_seq(),
-					r_vec<double>(x),
-					INTEGER_ELT(k, i));
+				REAL(xout)[i] = qselect(r_vec<double>(x), INTEGER_ELT(k, i));
 				break;
 			default:
 				Rf_error("'x' must be integer or double");
 		}
 	}
-	UNPROTECT(2);
-	return order;
+	UNPROTECT(1);
+	return xout;
 }
 
 SEXP do_qmedian(SEXP x)
@@ -199,16 +188,10 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
-			mad = qmad(
-				r_vec<int>(x),
-				Rf_asReal(center),
-				Rf_asReal(constant));
+			mad = qmad(r_vec<int>(x), Rf_asReal(center), Rf_asReal(constant));
 			break;
 		case REALSXP:
-			mad = qmad(
-				r_vec<double>(x),
-				Rf_asReal(center),
-				Rf_asReal(constant));
+			mad = qmad(r_vec<double>(x), Rf_asReal(center), Rf_asReal(constant));
 			break;
 		default:
 			Rf_error("'x' must be integer or double");
