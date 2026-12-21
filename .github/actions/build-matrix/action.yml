@@ -1,0 +1,49 @@
+# Copied nearly verbatum from the upstream:
+#
+# https://github.com/r-universe-org/actions/blob/83435a7f9232f447460135a5913bd6dd61560aeb/build-matrix/action.yml
+#
+# The only change is that we're not including oldrel versions.
+# 'oldrel' is currently 4.5.3, but this package requires 4.6 at
+# minimum. We don't want PR checks to fail because of an unsupported R
+# version, so this lets us override the build-matrix action with
+# something that excludes oldrel.
+# TODO once r-universe is using at least 4.6 as oldrel, we should get
+# rid of this so we can be using r-universe's code instead of this
+# modified version.
+name: 'Build matrix'
+description: 'Determine R versions and architectures to build for each platform'
+inputs:
+  compiled:
+    description: If the package needs compilation
+    required: false
+  universe:
+    description: Name of the universe we are building for
+    required: false
+outputs:
+  matrix:
+    description: "Object with the build matrix for each platform: linux, macos, windows, wasm"
+    value: ${{ steps.matrix.outputs.matrix }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: matrix
+      shell: bash
+      run: |
+        matrix=$(jq -cn --arg compiled "${{ inputs.compiled }}" --arg universe "${{ inputs.universe }}" '{
+          linux: {
+            r: ["devel", "release"],
+            arch: (if $compiled != "" then ["x86_64", "arm64"] else ["x86_64"] end)
+          },
+          macos: {
+            r: ["release"],
+            arch: (if $compiled != "" then ["x86_64", "arm64"] else ["arm64"] end)
+          },
+          windows: {
+            r: (if $universe == "cran" then ["devel", "release"] else ["devel", "release"] end),
+            arch: (if $compiled != "" then ["x86_64", "arm64"] else ["x86_64"] end),
+            exclude: [{r: "oldrel", arch: "arm64"}]
+          },
+          wasm: { r: ["release"] }
+        }')
+        echo "matrix=$matrix" >> $GITHUB_OUTPUT
