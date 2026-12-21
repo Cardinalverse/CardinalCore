@@ -320,6 +320,20 @@ auto qselect(V x, const Rank k) noexcept
 	return qselect(x, k, {0, x.ssize()});
 }
 
+// Select k-th ranked index of vector x in [index[b.start], index[b.stop])
+template<Ord Index, Vec V, Num Rank>
+auto qselect_index(Index index, const V x, const Rank k, const bounds b) noexcept
+{
+	return qselect(vec_ordered<V,Index>{x, index}, k, b);
+}
+
+// Select k-th ranked index of vector x
+template<Ord Index, Vec V, Num Rank>
+auto qselect_index(Index index, const V x, const Rank k) noexcept
+{
+	return qselect(vec_ordered<V,Index>{x, index}, k, {0, index.ssize()});
+}
+
 //// Median and MAD
 //-----------------
 
