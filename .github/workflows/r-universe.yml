@@ -9,6 +9,14 @@ on:
 jobs:
   build:
     name: R-universe testing
-    uses: r-universe-org/workflows/.github/workflows/build.yml@v3
+    # Using a fork of the r-universe-org workflow. This allows us to
+    # skip oldrel, which isn't supported by the public API. Oldrel is
+    # still building on R-universe, but won't run on pull requests.
+    # TODO once R-universe is up to a supported version we should go
+    # back to using:
+    # uses: r-universe-org/workflows/.github/workflows/build.yml@v3
+    uses: ./.github/workflows/build.yml
     with:
       universe: cardinalverse
+      skip: wasm
+
