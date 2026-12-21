@@ -13,6 +13,18 @@ find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
 }
 
+count_intervals <- function(x, vec, sizes, left.open = FALSE, num.threads = 0L)
+{
+	if ( is.unsorted(vec) )
+		stop("'vec' must be sorted")
+	if ( is.double(x) && is.integer(vec) )
+		vec <- as.double(vec)
+	if ( is.integer(x) && is.double(vec) )
+		x <- as.double(x)
+	offset <- resolve_partition(sizes, x, num.threads)
+	.Call(C_do_count_intervals, x, vec, isTRUE(left.open), offset, num.threads)
+}
+
 #### Grouping
 ## ----------
 

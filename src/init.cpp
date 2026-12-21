@@ -9,6 +9,12 @@ extern "C" {
 //// Sort and order
 //------------------
 SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
+SEXP do_count_intervals(
+	SEXP x,
+	SEXP breaks, 
+	SEXP left_open,
+	SEXP offset, 
+	SEXP num_threads);
 SEXP do_group_contiguous(
 	SEXP x,
 	SEXP group, 
@@ -136,6 +142,7 @@ SEXP do_test_expression(SEXP x, SEXP index);
 static const R_CallMethodDef callMethods[] = {
 	// Sort and order
 	CALLDEF(do_find_intervals, 4),
+	CALLDEF(do_count_intervals, 5),
 	CALLDEF(do_group_contiguous, 5),
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qsort, 1),

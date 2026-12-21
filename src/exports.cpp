@@ -49,6 +49,64 @@ SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
 	return index;
 }
 
+SEXP do_count_intervals(
+	SEXP x, 
+	SEXP breaks, 
+	SEXP left_open, 
+	SEXP offset, 
+	SEXP num_threads)
+{
+	R_xlen_t xlen = XLENGTH(offset) - 1;
+	R_xlen_t blen = XLENGTH(breaks) + 1;
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
+	SEXP interval = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
+	SEXP counts = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
+	SEXP offsetOut = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
+	switch(TYPEOF(x))
+	{
+		case INTSXP:
+			compute(
+				count_intervals{
+					r_mat<int>(counts),
+					r_vecs_pack<int,int>(interval, offset),
+					r_vecs_pack<int,int>(x, offset),
+					r_vec<int>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		case REALSXP:
+			compute(
+				count_intervals{
+					r_mat<int>(counts),
+					r_vecs_pack<int,int>(interval, offset),
+					r_vecs_pack<double,int>(x, offset),
+					r_vec<double>(breaks),
+					static_cast<bool>(Rf_asLogical(left_open))},
+				Rf_asInteger(num_threads));
+			break;
+		default:
+			Rf_error("'keys' must be integer or double");
+	}
+	int * poffsetOut = INTEGER(offsetOut);
+	int * pcounts = INTEGER(counts);
+	ptrdiff_t sum = 0;
+	for ( ptrdiff_t i = 0; i < XLENGTH(counts); ++i )
+	{
+		poffsetOut[i] = sum;
+		sum += pcounts[i];
+	}
+	SET_VECTOR_ELT(out, 0, interval);
+	SET_VECTOR_ELT(out, 1, counts);
+	SET_VECTOR_ELT(out, 2, offsetOut);
+	SEXP names = PROTECT(Rf_allocVector(STRSXP, 3));
+	SET_STRING_ELT(names, 0, Rf_mkChar("interval"));
+	SET_STRING_ELT(names, 1, Rf_mkChar("counts"));
+	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
+	Rf_setAttrib(out, R_NamesSymbol, names);
+	UNPROTECT(5);
+	return out;
+}
+
 //// Grouping
 //------------
 

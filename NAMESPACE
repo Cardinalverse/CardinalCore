@@ -9,6 +9,7 @@ importFrom("S4Vectors", "DataFrame")
 
 export(
 	"find_intervals",
+	"count_intervals",
 	"group_contiguous",
 	"qorder",
 	"qsort",

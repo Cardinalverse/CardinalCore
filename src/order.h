@@ -487,6 +487,38 @@ struct find_intervals
 	}
 };
 
+template<Num Index, Num T, Dim Buckets = Cols>
+struct count_intervals
+{
+	mat<Index> counts;             // out
+	vecs_pack<Index,Index> index; // out
+	vecs_pack<T,Index> x;         // in
+	vec<T> breaks;                // in
+	bool left_open = false;       // in
+
+	ptrdiff_t ssize() const { return index.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+		{
+			n.fill(0);
+			vec<Index> _index = index.get(i);
+			if ( left_open )
+				find_interval<LeftOpen>(_index, x.get(i), breaks);
+			else
+				find_interval<RightOpen>(_index, x.get(i), breaks);
+			for ( ptrdiff_t j = 0; j < _index.ssize(); ++j )
+				++n[_index[j]];
+			if ( Buckets == Cols )
+				counts.row(i).assign(n.borrow());
+			else
+				counts.col(i).assign(n.borrow());
+		}
+	}
+};
+
 template<Num Index, Dim Buckets = Cols>
 struct count_buckets
 {
