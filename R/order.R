@@ -13,7 +13,7 @@ find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
 }
 
-count_intervals <- function(x, vec, sizes, left.open = FALSE, num.threads = 0L)
+find_partition <- function(x, vec, sizes = NULL, left.open = FALSE, num.threads = 0L)
 {
 	if ( is.unsorted(vec) )
 		stop("'vec' must be sorted")
@@ -22,26 +22,10 @@ count_intervals <- function(x, vec, sizes, left.open = FALSE, num.threads = 0L)
 	if ( is.integer(x) && is.double(vec) )
 		x <- as.double(x)
 	offset <- resolve_partition(sizes, x, num.threads)
-	.Call(C_do_count_intervals, x, vec, isTRUE(left.open), offset, num.threads)
-}
-
-#### Grouping
-## ----------
-
-group_contiguous <- function(x, group, reorder = TRUE, sizes = NULL, num.threads = 0L)
-{
-	if ( length(group) != NROW(x) )
-		stop("length(group) [", length(group), "] and ",
-			"NROW(x) [", NROW(x), "] must be equal")
-	if ( is.factor(group) ) {
-		ugroup <- levels(group)
-		group <- as.integer(group) - 1L
-	} else {
-		ugroup <- if (reorder) sort(unique(group)) else unique(group)
-		group <- as.integer(match(group, ugroup)) - 1L
-	}
-	offset <- resolve_partition(sizes, x, num.threads)
-	.Call(C_do_group_contiguous, x, group, ugroup, offset, num.threads)
+	b <- .Call(C_do_find_buckets, x, vec, isTRUE(left.open), offset, num.threads)
+	p <- .Call(C_do_permute_buckets,
+		b$interval, seq_along(x), b$offset, offset, num.threads)
+	p
 }
 
 resolve_partition <- function(sizes, x, num.parts = 0L)
@@ -102,6 +86,16 @@ qmad <- function(x, center = qmedian(x), constant = 1.4826)
 
 #### Ordering
 ## ----------
+
+map_argsort <- function(
+	keys,
+	x = seq_along(keys),
+	sizes = NULL,
+	num.threads = 0L)
+{
+	offset <- resolve_partition(sizes, keys, num.threads)
+	.Call(C_do_argsort, keys, x, offset, num.threads)
+}
 
 argsort <- function(
 	keys,

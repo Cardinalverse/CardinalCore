@@ -473,24 +473,19 @@ struct find_intervals
 
 	ptrdiff_t ssize() const { return index.ssize(); }
 
-	void operator()()
-	{
-		if ( left_open )
-			find_interval<LeftOpen>(index, x, breaks);
-		else
-			find_interval<RightOpen>(index, x, breaks);
-	}
-
 	void operator()(bounds b, task ctx)
 	{
-		find_intervals{index.slice(b), x.slice(b), breaks, left_open}();
+		if ( left_open )
+			find_interval<LeftOpen>(index.slice(b), x.slice(b), breaks);
+		else
+			find_interval<RightOpen>(index.slice(b), x.slice(b), breaks);
 	}
 };
 
 template<Num Index, Num T, Dim Buckets = Cols>
-struct count_intervals
+struct find_buckets
 {
-	mat<Index> counts;             // out
+	mat<Index> counts;            // out
 	vecs_pack<Index,Index> index; // out
 	vecs_pack<T,Index> x;         // in
 	vec<T> breaks;                // in
@@ -503,12 +498,12 @@ struct count_intervals
 		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
-			n.fill(0);
 			vec<Index> _index = index.get(i);
 			if ( left_open )
 				find_interval<LeftOpen>(_index, x.get(i), breaks);
 			else
 				find_interval<RightOpen>(_index, x.get(i), breaks);
+			n.fill(0);
 			for ( ptrdiff_t j = 0; j < _index.ssize(); ++j )
 				++n[_index[j]];
 			if ( Buckets == Cols )
@@ -519,93 +514,29 @@ struct count_intervals
 	}
 };
 
-template<Num Index, Dim Buckets = Cols>
-struct count_buckets
+template<Num Index, Num T, Dim Buckets = Cols>
+struct permute_buckets
 {
-	mat<Index> count;              // out
-	vecs_pack<Index,Index> bucket; // in
+	mat<Index> offset;            // out
+	vec<T> dst;                   // out
+	vecs_pack<T,Index> src;       // in
+	vecs_pack<Index,Index> index; // in
 
-	ptrdiff_t ssize() const { return bucket.ssize(); }
-
-	void operator()()
-	{
-		for ( ptrdiff_t i = 0; i < ssize(); ++i )
-		{
-			vec<Index> _bucket = bucket.get(i);
-			if constexpr ( Buckets == Cols )
-			{
-				vec<Index> _count = count.row(i);
-				for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
-					_count[_bucket[j]]++;
-			}
-			else
-			{
-				vec<Index> _count = count.col(i);
-				for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
-					_count[_bucket[j]]++;
-			}
-		}
-	}
+	ptrdiff_t ssize() const { return index.ssize(); }
 
 	void operator()(bounds b, task ctx)
 	{
-		if constexpr ( Buckets == Cols )
-			count_buckets{count.slice_rows(b), bucket.slice(b)}();
-		else
-			count_buckets{count.slice_cols(b), bucket.slice(b)}();
-	}
-};
-
-template<Num Index, Num T, Dim Buckets = Cols>
-struct scatter_buckets
-{
-	mat<Index> offset;             // out
-	vec<T> dst;                    // out
-	vecs_pack<T,Index> src;        // in
-	vecs_pack<Index,Index> bucket; // in
-
-	ptrdiff_t ssize() const { return bucket.ssize(); }
-
-	void operator()()
-	{
-		for ( ptrdiff_t i = 0; i < ssize(); ++i )
+		local_vec<Index> p{Buckets == Cols ? offset.ncols() : offset.nrows()};
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
 			vec<T> _src = src.get(i);
-			vec<Index> _bucket = bucket.get(i);
-			if constexpr ( Buckets == Cols )
-			{
-				vec<Index> _offset = offset.row(i);
-				for ( ptrdiff_t j = 0; j < _src.len; ++j )
-					dst[_offset[_bucket[j]]++] = _src[j];
-			}
+			vec<Index> _index = index.get(i);
+			if ( Buckets == Cols )
+				p.assign(offset.row(i));
 			else
-			{
-				vec<Index> _offset = offset.col(i);
-				for ( ptrdiff_t j = 0; j < _src.len; ++j )
-					dst[_offset[_bucket[j]]++] = _src[j];
-			}
-		}
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		if constexpr ( Buckets == Cols )
-		{
-			scatter_buckets{
-				.offset = offset.slice_rows(b),
-				.dst = dst,
-				.src = src.slice(b),
-				.bucket = bucket.slice(b),
-			}();
-		}
-		else
-		{
-			scatter_buckets{
-				.offset = offset.slice_cols(b),
-				.dst = dst,
-				.src = src.slice(b),
-				.bucket = bucket.slice(b),
-			}();
+				p.assign(offset.col(i));
+			for ( ptrdiff_t j = 0; j < _src.ssize(); ++j )
+				dst[p[_index[j]]++] = _src[j];
 		}
 	}
 };
@@ -621,17 +552,10 @@ struct argsorts
 
 	ptrdiff_t ssize() const { return keys.ssize(); }
 
-	void operator()()
-	{
-		for ( ptrdiff_t i = 0; i < keys.ssize(); ++i )
-		{
-			qsort_by_key(keys.get(i), x.get(i));
-		}
-	}
-
 	void operator()(bounds b, task ctx)
 	{
-		argsorts{keys.slice(b), x.slice(b)}();
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+			qsort_by_key(keys.get(i), x.get(i));
 	}
 };
 
@@ -647,20 +571,15 @@ struct argmaxs
 
 	ptrdiff_t ssize() const { return xout.ssize(); }
 
-	void operator()()
+	void operator()(bounds b, task ctx)
 	{
-		for ( ptrdiff_t i = 0; i < xout.ssize(); ++i )
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
 			Index arg = argmax(keys.get(i));
 			vec<Out> xi = x.get(i);
 			if ( is_valid(xi, arg) )
 				xout[i] = xi[arg];
 		}
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		argmaxs{xout.slice(b), keys.slice(b), x.slice(b)}();
 	}
 };
 
@@ -673,20 +592,15 @@ struct argmins
 
 	ptrdiff_t ssize() const { return xout.ssize(); }
 
-	void operator()()
+	void operator()(bounds b, task ctx)
 	{
-		for ( ptrdiff_t i = 0; i < xout.ssize(); ++i )
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
 			Index arg = argmin(keys.get(i));
 			vec<Out> xi = x.get(i);
 			if ( is_valid(xi, arg) )
 				xout[i] = xi[arg];
 		}
-	}
-
-	void operator()(bounds b, task ctx)
-	{
-		argmins{xout.slice(b), keys.slice(b), x.slice(b)}();
 	}
 };
 

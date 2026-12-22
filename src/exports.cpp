@@ -49,7 +49,7 @@ SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
 	return index;
 }
 
-SEXP do_count_intervals(
+SEXP do_find_buckets(
 	SEXP x, 
 	SEXP breaks, 
 	SEXP left_open, 
@@ -66,7 +66,7 @@ SEXP do_count_intervals(
 	{
 		case INTSXP:
 			compute(
-				count_intervals{
+				find_buckets{
 					r_mat<int>(counts),
 					r_vecs_pack<int,int>(interval, offset),
 					r_vecs_pack<int,int>(x, offset),
@@ -76,7 +76,7 @@ SEXP do_count_intervals(
 			break;
 		case REALSXP:
 			compute(
-				count_intervals{
+				find_buckets{
 					r_mat<int>(counts),
 					r_vecs_pack<int,int>(interval, offset),
 					r_vecs_pack<double,int>(x, offset),
@@ -107,58 +107,38 @@ SEXP do_count_intervals(
 	return out;
 }
 
-//// Grouping
-//------------
-
-SEXP do_group_contiguous(
+SEXP do_permute_buckets(
+	SEXP interval, 
 	SEXP x, 
-	SEXP group, 
-	SEXP ugroup, 
+	SEXP p, 
 	SEXP offset, 
 	SEXP num_threads)
 {
-	R_xlen_t xlen = XLENGTH(offset) - 1;
-	SEXP xout = PROTECT(Rf_duplicate(x));
-	SEXP counts = PROTECT(Rf_allocMatrix(INTSXP, xlen, XLENGTH(ugroup)));
-	r_vec<int>(counts).fill(0);
-	compute(
-		count_buckets{
-			r_mat<int>(counts),
-			r_vecs_pack<int,int>(group, offset)},
-		Rf_asInteger(num_threads));
-	int * pcounts = INTEGER(counts);
-	ptrdiff_t sum = 0;
-	for ( ptrdiff_t i = 0; i < XLENGTH(counts); ++i )
-	{
-		int pre = pcounts[i];
-		pcounts[i] = sum;
-		sum += pre;
-	}
+	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
 			compute(
-				scatter_buckets{
-					r_mat<int>(counts),
+				permute_buckets{
+					r_mat<int>(p),
 					r_vec<int>(xout),
 					r_vecs_pack<int,int>(x, offset),
-					r_vecs_pack<int,int>(group, offset)},
+					r_vecs_pack<int,int>(interval, offset)},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
 			compute(
-				scatter_buckets{
-					r_mat<int>(counts),
+				permute_buckets{
+					r_mat<int>(p),
 					r_vec<double>(xout),
 					r_vecs_pack<double,int>(x, offset),
-					r_vecs_pack<int,int>(group, offset)},
+					r_vecs_pack<int,int>(interval, offset)},
 				Rf_asInteger(num_threads));
 			break;
 		default:
-			Rf_error("'x' must be integer or double");
+			Rf_error("'keys' must be integer or double");
 	}
-	Rf_setAttrib(xout, Rf_install("offset"), counts);
-	UNPROTECT(2);
+	UNPROTECT(1);
 	return xout;
 }
 

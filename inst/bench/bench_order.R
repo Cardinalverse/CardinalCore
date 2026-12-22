@@ -30,7 +30,7 @@ bench::mark(argsort(keys, num.threads=8))
 set.seed(1)
 x <- runif(1e7)
 y <- sort(x)
-vec <- sort(runif(99))
+vec <- sort(runif(255L))
 
 bench::mark(
 	findInterval(x, vec),
