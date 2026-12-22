@@ -282,6 +282,21 @@ void qsort_by_key(Keys keys, V x)
 	qsort_by_key(keys, x, {0, keys.ssize()});
 }
 
+template<Num T, Num Keys, Num Index>
+struct qsorts_by_key
+{
+	vecs_pack<Keys,Index> keys; // out
+	vecs_pack<T,Index> x;       // out
+
+	ptrdiff_t ssize() const { return keys.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+			qsort_by_key(keys.get(i), x.get(i));
+	}
+};
+
 //// QuickSelect
 //--------------
 // Pivot-based comparison selection
@@ -548,24 +563,6 @@ struct permute_buckets
 				p[b]++;
 			}
 		}
-	}
-};
-
-//// Ordering
-//-----------
-
-template<Num T, Num Keys, Num Index>
-struct argsorts
-{
-	vecs_pack<Keys,Index> keys; // out
-	vecs_pack<T,Index> x;       // out
-
-	ptrdiff_t ssize() const { return keys.ssize(); }
-
-	void operator()(bounds b, task ctx)
-	{
-		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
-			qsort_by_key(keys.get(i), x.get(i));
 	}
 };
 

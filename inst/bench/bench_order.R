@@ -20,7 +20,7 @@ bench::mark(
 	argsort(keys, num.threads=16))
 
 set.seed(1)
-keys <- runif(2.5e7)
+keys <- runif(2.5e8)
 bench::mark(order(keys), argsort(keys, num.threads=16))
 
 keys2 <- sort(keys)

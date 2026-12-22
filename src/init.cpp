@@ -21,12 +21,18 @@ SEXP do_permute_buckets(
 	SEXP p, 
 	SEXP offset, 
 	SEXP num_threads);
+SEXP do_find_partition(
+	SEXP x,
+	SEXP breaks, 
+	SEXP left_open,
+	SEXP offset, 
+	SEXP num_threads);
 SEXP do_qorder(SEXP x);
 SEXP do_qsort(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
 SEXP do_qmedian(SEXP x);
 SEXP do_qmad(SEXP x, SEXP center, SEXP constant);
-SEXP do_argsort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
+SEXP do_keysort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads);
 
 //// Extrema
 //-----------
@@ -144,12 +150,13 @@ static const R_CallMethodDef callMethods[] = {
 	CALLDEF(do_find_intervals, 4),
 	CALLDEF(do_find_buckets, 5),
 	CALLDEF(do_permute_buckets, 5),
+	CALLDEF(do_find_partition, 5),
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qsort, 1),
 	CALLDEF(do_qselect, 2),
 	CALLDEF(do_qmedian, 1),
 	CALLDEF(do_qmad, 3),
-	CALLDEF(do_argsort, 4),
+	CALLDEF(do_keysort, 4),
 	CALLDEF(do_argmaxs, 4),
 	CALLDEF(do_argmins, 4),
 	// Streaming statistics
