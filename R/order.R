@@ -25,7 +25,8 @@ find_partition <- function(x, vec, sizes = NULL, left.open = FALSE, num.threads 
 	b <- .Call(C_do_find_buckets, x, vec, isTRUE(left.open), offset, num.threads)
 	p <- .Call(C_do_permute_buckets,
 		b$interval, seq_along(x), b$offset, offset, num.threads)
-	p
+	counts <- as.integer(colSums(b$counts))
+	list(index=p, counts=counts, offset=c(0L, cumsum(counts)))
 }
 
 resolve_partition <- function(sizes, x, num.parts = 0L)
@@ -99,23 +100,15 @@ map_argsort <- function(
 
 argsort <- function(
 	keys,
-	splitters = NULL,
+	splitters = 255L,
 	sizes = NULL,
-	merge = is.null(sizes),
 	num.threads = 0L)
 {
-	merge <- force(merge)
 	offset <- resolve_partition(sizes, keys, num.threads)
-	if ( is.null(splitters) )
-		splitters <- offset[c(-1L, -length(offset))]
-	v <- sort(keys[splitters])
-	ugroup <- as.character(seq_len(length(splitters) + 1L))
-	group <- find_intervals(keys, v, num.threads=num.threads)
-	index <- seq_along(group)
-	index <- .Call(C_do_group_contiguous, index, group, ugroup, offset, 0L)
-	offset <- attr(index, "offset")
-	offset <- as.integer(c(0L, offset[nrow(offset),,drop=TRUE]))
-	.Call(C_do_argsort, keys[index], c(index), offset, num.threads)
+	k <- min(splitters, length(keys) %/% 8L)
+	vec <- sort(sample(keys, k))
+	p <- find_partition(keys, vec, sizes=sizes, num.threads=num.threads)
+	.Call(C_do_argsort, keys[p$index], p$index, p$offset, num.threads)
 }
 
 #### Extrema
