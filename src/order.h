@@ -485,27 +485,31 @@ struct find_intervals
 template<Num Index, Num T, Dim Buckets = Cols>
 struct find_buckets
 {
-	mat<Index> counts;            // out
-	vecs_pack<Index,Index> index; // out
-	vecs_pack<T,Index> x;         // in
-	vec<T> breaks;                // in
-	bool left_open = false;       // in
+	mat<Index> counts;             // out
+	vecs_pack<Index,Index> bucket; // out
+	vecs_pack<T,Index> x;          // in
+	vec<T> breaks;                 // in
+	bool left_open = false;        // in
 
-	ptrdiff_t ssize() const { return index.ssize(); }
+	ptrdiff_t ssize() const { return bucket.ssize(); }
 
 	void operator()(bounds b, task ctx)
 	{
 		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
-			vec<Index> _index = index.get(i);
+			vec<Index> _bucket = bucket.get(i);
 			if ( left_open )
-				find_interval<LeftOpen>(_index, x.get(i), breaks);
+				find_interval<LeftOpen>(_bucket, x.get(i), breaks);
 			else
-				find_interval<RightOpen>(_index, x.get(i), breaks);
+				find_interval<RightOpen>(_bucket, x.get(i), breaks);
 			n.fill(0);
-			for ( ptrdiff_t j = 0; j < _index.ssize(); ++j )
-				++n[_index[j]];
+			for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
+			{
+				if ( is_na(_bucket[j]) )
+					_bucket[j] = n.len - 1;
+				++n[_bucket[j]];
+			}
 			if ( Buckets == Cols )
 				counts.row(i).assign(n.borrow());
 			else
@@ -517,26 +521,32 @@ struct find_buckets
 template<Num Index, Num T, Dim Buckets = Cols>
 struct permute_buckets
 {
-	mat<Index> offset;            // out
-	vec<T> dst;                   // out
-	vecs_pack<T,Index> src;       // in
-	vecs_pack<Index,Index> index; // in
+	mat<Index> offset;             // out
+	vec<Index> index;              // out
+	vec<T> xout;                   // out
+	vecs_pack<T,Index> x;          // in
+	vecs_pack<Index,Index> bucket; // in
 
-	ptrdiff_t ssize() const { return index.ssize(); }
+	ptrdiff_t ssize() const { return bucket.ssize(); }
 
 	void operator()(bounds b, task ctx)
 	{
 		local_vec<Index> p{Buckets == Cols ? offset.ncols() : offset.nrows()};
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
-			vec<T> _src = src.get(i);
-			vec<Index> _index = index.get(i);
+			vec<T> _x = x.get(i);
+			vec<Index> _bucket = bucket.get(i);
 			if ( Buckets == Cols )
 				p.assign(offset.row(i));
 			else
 				p.assign(offset.col(i));
-			for ( ptrdiff_t j = 0; j < _src.ssize(); ++j )
-				dst[p[_index[j]]++] = _src[j];
+			for ( ptrdiff_t j = 0; j < _x.len; ++j )
+			{
+				Index b = _bucket[j];
+				index[p[b]] = x.offset[i] + j;
+				xout[p[b]] = _x[j];
+				p[b]++;
+			}
 		}
 	}
 };

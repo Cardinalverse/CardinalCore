@@ -58,7 +58,6 @@ SEXP do_find_buckets(
 {
 	R_xlen_t xlen = XLENGTH(offset) - 1;
 	R_xlen_t blen = XLENGTH(breaks) + 1;
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
 	SEXP interval = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP counts = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
 	SEXP offsetOut = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
@@ -95,6 +94,7 @@ SEXP do_find_buckets(
 		poffsetOut[i] = sum;
 		sum += pcounts[i];
 	}
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
 	SET_VECTOR_ELT(out, 0, interval);
 	SET_VECTOR_ELT(out, 1, counts);
 	SET_VECTOR_ELT(out, 2, offsetOut);
@@ -114,6 +114,7 @@ SEXP do_permute_buckets(
 	SEXP offset, 
 	SEXP num_threads)
 {
+	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
 	switch(TYPEOF(x))
 	{
@@ -121,6 +122,7 @@ SEXP do_permute_buckets(
 			compute(
 				permute_buckets{
 					r_mat<int>(p),
+					r_vec<int>(index),
 					r_vec<int>(xout),
 					r_vecs_pack<int,int>(x, offset),
 					r_vecs_pack<int,int>(interval, offset)},
@@ -130,6 +132,7 @@ SEXP do_permute_buckets(
 			compute(
 				permute_buckets{
 					r_mat<int>(p),
+					r_vec<int>(index),
 					r_vec<double>(xout),
 					r_vecs_pack<double,int>(x, offset),
 					r_vecs_pack<int,int>(interval, offset)},
@@ -138,8 +141,16 @@ SEXP do_permute_buckets(
 		default:
 			Rf_error("'keys' must be integer or double");
 	}
-	UNPROTECT(1);
-	return xout;
+	add1(r_vec<int>(index));
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
+	SET_VECTOR_ELT(out, 0, index);
+	SET_VECTOR_ELT(out, 1, xout);
+	SEXP names = PROTECT(Rf_allocVector(STRSXP, 2));
+	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
+	SET_STRING_ELT(names, 1, Rf_mkChar("x"));
+	Rf_setAttrib(out, R_NamesSymbol, names);
+	UNPROTECT(4);
+	return out;
 }
 
 //// Quicksort and Quickselect
