@@ -409,9 +409,6 @@ Index find_interval(const L x, const R breaks, Index init = 0) noexcept
 		return 0;
 	Index lo = 0;
 	Index hi = breaks.ssize() - 1;
-	// find valid boundaries
-	while ( lo < hi && !is_valid(breaks, lo) ) ++lo;
-	while ( lo < hi && !is_valid(breaks, hi) ) --hi;
 	// update boundaries based on hint from init
 	if ( lo < init && init < hi )
 	{

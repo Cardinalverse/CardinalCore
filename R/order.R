@@ -4,8 +4,8 @@
 
 find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 {
-	if ( is.unsorted(vec) )
-		stop("'vec' must be sorted")
+	if ( is.unsorted(vec) || anyNA(vec) )
+		stop("'vec' must be sorted and not contain NAs")
 	if ( is.double(x) && is.integer(vec) )
 		vec <- as.double(vec)
 	if ( is.integer(x) && is.double(vec) )
@@ -20,8 +20,8 @@ partition_by_breaks <- function(
 	sizes = NULL, 
 	num.threads = 0L)
 {
-	if ( is.unsorted(breaks) )
-		stop("'breaks' must be sorted")
+	if ( is.unsorted(breaks) || anyNA(breaks) )
+		stop("'breaks' must be sorted and not contain NAs")
 	if ( is.double(x) && is.integer(breaks) )
 		breaks <- as.double(breaks)
 	if ( is.integer(x) && is.double(breaks) )
