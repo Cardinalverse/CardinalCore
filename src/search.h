@@ -113,7 +113,7 @@ Index bsearch(
 	Index hi = table.ssize() - 1;
 	while ( lo <= hi )
 	{
-		Index mid = (lo + hi) / 2;
+		Index mid = lo + (hi - lo) / 2;
 		double dx = diff(query, table[mid], relative, referent);
 		if ( dx > 0 )
 			lo = mid + 1;

@@ -45,11 +45,21 @@ expect_error(qmad(LETTERS))
 
 # find_interval
 x <- 2:18
-v <- c(5, 10, 15)
-expect_equal(findInterval(x, v), find_interval(x, v))
-expect_equal(
-	findInterval(x, v, left.open=TRUE),
-	find_interval(x, v, left.open=TRUE))
+v1 <- c(5, 10, 15)
+v2 <- c(5, 5)
+v3 <- c(5, 5, 10, 15)
+v4 <- c(5, 10, 15, 15)
+v5 <- c(5, 10, 10, 15)
+expect_equal(find_interval(x, v1, FALSE), findInterval(x, v1, left.open=FALSE))
+expect_equal(find_interval(x, v2, FALSE), findInterval(x, v2, left.open=FALSE))
+expect_equal(find_interval(x, v3, FALSE), findInterval(x, v3, left.open=FALSE))
+expect_equal(find_interval(x, v4, FALSE), findInterval(x, v4, left.open=FALSE))
+expect_equal(find_interval(x, v5, FALSE), findInterval(x, v5, left.open=FALSE))
+expect_equal(find_interval(x, v1, TRUE), findInterval(x, v1, left.open=TRUE))
+expect_equal(find_interval(x, v2, TRUE), findInterval(x, v2, left.open=TRUE))
+expect_equal(find_interval(x, v3, TRUE), findInterval(x, v3, left.open=TRUE))
+expect_equal(find_interval(x, v4, TRUE), findInterval(x, v4, left.open=TRUE))
+expect_equal(find_interval(x, v5, TRUE), findInterval(x, v5, left.open=TRUE))
 
 # argmin/argmax
 set.seed(1)

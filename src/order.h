@@ -396,69 +396,67 @@ enum Ends {
 	LeftOpen,
 };
 
+// Given a query x and boundary v, does x lie in the interval to the right of v?
+template<Ends E = RightOpen, Num T>
+bool go_right(T x, T v) noexcept {
+	return (E == RightOpen) ? x >= v : x > v;
+}
+
 // Find interval in breaks containing x
 // - If Rightopen, find the interval where v[i] <= x < v[i + 1]
 // - If LeftOpen, find the interval where v[i] < x <= v[i + 1]
-// - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[N] = Inf
+// - Intervals are v[0] = -Inf, v[i] = breaks[i - 1], v[k] = Inf
 template<Ends E = RightOpen, Num Index = ptrdiff_t, Num L, Vec R>
 Index find_interval(const L x, const R breaks, Index init = 0) noexcept
 {
+	Index k = breaks.ssize();
 	if ( is_na(x) )
 		return na_value<Index>();
-	if ( breaks.ssize() <= 0 )
+	if ( k <= 0 )
 		return 0;
 	Index lo = 0;
-	Index hi = breaks.ssize() - 1;
+	Index hi = k - 1;
 	// update boundaries based on hint from init
 	if ( lo < init && init < hi )
 	{
-		if ( x > breaks[init] )
+		Index step = 1;
+		if ( init < k && go_right<E>(x, breaks[init]) )
 		{
-			if constexpr ( E == RightOpen ) {
-				if ( x < breaks[init + 1] )
-					return init + 1;
-			}
-			else {
-				if ( x <= breaks[init + 1] )
-					return init + 1;
-			}
+			// interval is in [init + 1, k] -> go right
 			lo = init + 1;
-		}
-		else if ( x < breaks[init] )
-		{
-			if constexpr ( E == RightOpen ) {
-				if ( x > breaks[init - 1] )
-					return init;
+			hi = lo;
+			while ( hi < k && go_right<E>(x, breaks[hi]) )
+			{
+				step *= 2;
+				lo = hi + 1;
+				hi = lo + step - 1;
 			}
-			else {
-				if ( x >= breaks[init - 1] )
-					return init;
-			}
-			hi = init - 1;
+			hi = (hi < k) ? hi - 1 : k - 1;
 		}
 		else
-			return init + (E == RightOpen);
+		{
+			// interval is in [0, init] -> go left
+			hi = init - 1;
+			lo = hi;
+			while ( lo >= 0 && !go_right<E>(x, breaks[lo]) )
+			{
+				step *= 2;
+				hi = lo - 1;
+				lo = hi - step + 1;
+			}
+			lo = (lo >= 0) ? lo + 1 : 0;
+		}
 	}
 	// binary search for x
-	while ( lo < hi )
+	while ( lo <= hi )
 	{
-		Index mid = (lo + hi) / 2;
-		if ( !is_valid(breaks, mid) )
-			hi = mid - 1;
-		else if ( x > breaks[mid] )
+		Index mid = lo + (hi - lo) / 2;
+		if ( go_right<E>(x, breaks[mid]) )
 			lo = mid + 1;
-		else if ( x < breaks[mid] )
-			hi = mid - 1;
 		else
-			return mid + (E == RightOpen);
+			hi = mid - 1;
 	}
-	// return interval
-	if ( x < breaks[lo] )
-		return lo;
-	else if ( x > breaks[lo] )
-		return lo + 1;
-	else
-		return lo + (E == RightOpen);
+	return lo;
 }
 
 // Find interval in breaks containing each x[i] in x
