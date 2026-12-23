@@ -13,20 +13,21 @@ find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
 }
 
-find_partition <- function(x, vec, sizes = NULL, left.open = FALSE, num.threads = 0L)
+partition_by_breaks <- function(
+	x, 
+	breaks, 
+	right = TRUE, 
+	sizes = NULL, 
+	num.threads = 0L)
 {
-	if ( is.unsorted(vec) )
-		stop("'vec' must be sorted")
-	if ( is.double(x) && is.integer(vec) )
-		vec <- as.double(vec)
-	if ( is.integer(x) && is.double(vec) )
+	if ( is.unsorted(breaks) )
+		stop("'breaks' must be sorted")
+	if ( is.double(x) && is.integer(breaks) )
+		breaks <- as.double(breaks)
+	if ( is.integer(x) && is.double(breaks) )
 		x <- as.double(x)
 	offset <- resolve_partition(sizes, x, num.threads)
-	# b <- .Call(C_do_find_buckets, x, vec, isTRUE(left.open), offset, num.threads)
-	# p <- .Call(C_do_permute_buckets, b$interval, x, b$offset, offset, num.threads)
-	# counts <- as.integer(colSums(b$counts))
-	# list(index=p$index, x=p$x, counts=counts, offset=c(0L, cumsum(counts)))
-	.Call(C_do_find_partition, x, vec, isTRUE(left.open), offset, num.threads)
+	.Call(C_do_partition_by_breaks, x, breaks, isTRUE(right), offset, num.threads)
 }
 
 resolve_partition <- function(sizes, x, num.parts = 0L)

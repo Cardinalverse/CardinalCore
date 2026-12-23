@@ -536,11 +536,11 @@ struct find_buckets
 template<Num Index, Num T, Dim Buckets = Cols>
 struct permute_buckets
 {
-	mat<Index> offset;             // out
 	vec<Index> index;              // out
 	vec<T> xout;                   // out
 	vecs_pack<T,Index> x;          // in
 	vecs_pack<Index,Index> bucket; // in
+	mat<Index> offset;             // in
 
 	ptrdiff_t ssize() const { return bucket.ssize(); }
 
@@ -565,6 +565,52 @@ struct permute_buckets
 		}
 	}
 };
+
+template<Num Index, Dim Buckets = Cols>
+void process_bucket_counts(
+	vec<Index> offset,
+	vec<Index> counts,
+	mat<Index> bucket_offset, 
+	const mat<Index> bucket_counts) noexcept
+{
+	assert(offset.len == counts.len + 1);
+	assert(bucket_offset.nrows() == bucket_counts.nrows());
+	assert(bucket_offset.ncols() == bucket_counts.ncols());
+	offset[0] = 0;
+	Index psum = 0;
+	if constexpr ( Buckets == Cols )
+	{
+		assert(counts.len == bucket_counts.ncols());
+		for ( ptrdiff_t j = 0; j < counts.len; ++j )
+		{
+			counts[j] = sum(bucket_counts.col(j));
+			offset[j + 1] = offset[j] + counts[j];
+		}
+		for ( ptrdiff_t i = 0; i < bucket_counts.ssize(); ++i )
+		{
+			ptrdiff_t row = i % bucket_counts.nrows();
+			ptrdiff_t col = i / bucket_counts.nrows();
+			bucket_offset[{row, col}] = psum;
+			psum += bucket_counts[{row, col}];
+		}
+	}
+	else
+	{
+		assert(counts.len == bucket_counts.nrows());
+		for ( ptrdiff_t j = 0; j < counts.len; ++j )
+		{
+			counts[j] = sum(bucket_counts.row(j));
+			offset[j + 1] = offset[j] + counts[j];
+		}
+		for ( ptrdiff_t i = 0; i < bucket_counts.ssize(); ++i )
+		{
+			ptrdiff_t row = i / bucket_counts.ncols();
+			ptrdiff_t col = i % bucket_counts.ncols();
+			bucket_offset[{row, col}] = psum;
+			psum += bucket_counts[{row, col}];
+		}
+	}
+}
 
 //// Extrema
 //-----------

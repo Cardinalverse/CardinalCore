@@ -49,114 +49,10 @@ SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
 	return index;
 }
 
-SEXP do_find_buckets(
+SEXP do_partition_by_breaks(
 	SEXP x, 
 	SEXP breaks, 
-	SEXP left_open, 
-	SEXP offset, 
-	SEXP num_threads)
-{
-	R_xlen_t xlen = XLENGTH(offset) - 1;
-	R_xlen_t blen = XLENGTH(breaks) + 1;
-	SEXP interval = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
-	SEXP counts = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
-	SEXP offsetOut = PROTECT(Rf_allocMatrix(INTSXP, xlen, blen));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-			compute(
-				find_buckets{
-					r_mat<int>(counts),
-					r_vecs_pack<int,int>(interval, offset),
-					r_vecs_pack<int,int>(x, offset),
-					r_vec<int>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
-				Rf_asInteger(num_threads));
-			break;
-		case REALSXP:
-			compute(
-				find_buckets{
-					r_mat<int>(counts),
-					r_vecs_pack<int,int>(interval, offset),
-					r_vecs_pack<double,int>(x, offset),
-					r_vec<double>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
-				Rf_asInteger(num_threads));
-			break;
-		default:
-			Rf_error("'keys' must be integer or double");
-	}
-	int * poffsetOut = INTEGER(offsetOut);
-	int * pcounts = INTEGER(counts);
-	ptrdiff_t sum = 0;
-	for ( ptrdiff_t i = 0; i < XLENGTH(counts); ++i )
-	{
-		poffsetOut[i] = sum;
-		sum += pcounts[i];
-	}
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
-	SET_VECTOR_ELT(out, 0, interval);
-	SET_VECTOR_ELT(out, 1, counts);
-	SET_VECTOR_ELT(out, 2, offsetOut);
-	SEXP names = PROTECT(Rf_allocVector(STRSXP, 3));
-	SET_STRING_ELT(names, 0, Rf_mkChar("interval"));
-	SET_STRING_ELT(names, 1, Rf_mkChar("counts"));
-	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
-	Rf_setAttrib(out, R_NamesSymbol, names);
-	UNPROTECT(5);
-	return out;
-}
-
-SEXP do_permute_buckets(
-	SEXP interval, 
-	SEXP x, 
-	SEXP p, 
-	SEXP offset, 
-	SEXP num_threads)
-{
-	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
-	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
-	switch(TYPEOF(x))
-	{
-		case INTSXP:
-			compute(
-				permute_buckets{
-					r_mat<int>(p),
-					r_vec<int>(index),
-					r_vec<int>(xout),
-					r_vecs_pack<int,int>(x, offset),
-					r_vecs_pack<int,int>(interval, offset)},
-				Rf_asInteger(num_threads));
-			break;
-		case REALSXP:
-			compute(
-				permute_buckets{
-					r_mat<int>(p),
-					r_vec<int>(index),
-					r_vec<double>(xout),
-					r_vecs_pack<double,int>(x, offset),
-					r_vecs_pack<int,int>(interval, offset)},
-				Rf_asInteger(num_threads));
-			break;
-		default:
-			Rf_error("'keys' must be integer or double");
-	}
-	add1(r_vec<int>(index));
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
-	SET_VECTOR_ELT(out, 0, index);
-	SET_VECTOR_ELT(out, 1, xout);
-	SEXP names = PROTECT(Rf_allocVector(STRSXP, 2));
-	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
-	SET_STRING_ELT(names, 1, Rf_mkChar("x"));
-	Rf_setAttrib(out, R_NamesSymbol, names);
-	UNPROTECT(4);
-	return out;
-}
-
-SEXP do_find_partition(
-	SEXP x, 
-	SEXP breaks, 
-	SEXP left_open, 
+	SEXP right, 
 	SEXP offset, 
 	SEXP num_threads)
 {
@@ -165,8 +61,8 @@ SEXP do_find_partition(
 	SEXP bucket = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
-	SEXP counts = PROTECT(Rf_allocVector(INTSXP, k));
 	SEXP offsetOut = PROTECT(Rf_allocVector(INTSXP, k + 1));
+	SEXP counts = PROTECT(Rf_allocVector(INTSXP, k));
 	SEXP bucket_counts = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	SEXP bucket_offset = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	switch(TYPEOF(x))
@@ -178,7 +74,7 @@ SEXP do_find_partition(
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<int,int>(x, offset),
 					r_vec<int>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
+					static_cast<bool>(Rf_asLogical(right))},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
@@ -188,48 +84,37 @@ SEXP do_find_partition(
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<double,int>(x, offset),
 					r_vec<double>(breaks),
-					static_cast<bool>(Rf_asLogical(left_open))},
+					static_cast<bool>(Rf_asLogical(right))},
 				Rf_asInteger(num_threads));
 			break;
 		default:
 			Rf_error("'x' must be integer or double");
 	}
-	int * pcounts = INTEGER(counts);
-	int * poffsetOut = INTEGER(offsetOut);
-	int * pbucket_counts = INTEGER(bucket_counts);
-	int * pbucket_offset = INTEGER(bucket_offset);
-	poffsetOut[0] = 0;
-	for ( ptrdiff_t j = 0; j < k; ++j )
-	{
-		pcounts[j] = sum(r_mat<int>(bucket_counts).col(j));
-		poffsetOut[j + 1] = poffsetOut[j] + pcounts[j];
-	}
-	ptrdiff_t psum = 0;
-	for ( ptrdiff_t i = 0; i < XLENGTH(bucket_counts); ++i )
-	{
-		pbucket_offset[i] = psum;
-		psum += pbucket_counts[i];
-	}
+	process_bucket_counts(
+		r_vec<int>(offsetOut),
+		r_vec<int>(counts),
+		r_mat<int>(bucket_offset),
+		r_mat<int>(bucket_counts));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
 			compute(
 				permute_buckets{
-					r_mat<int>(bucket_offset),
 					r_vec<int>(index),
 					r_vec<int>(xout),
 					r_vecs_pack<int,int>(x, offset),
-					r_vecs_pack<int,int>(bucket, offset)},
+					r_vecs_pack<int,int>(bucket, offset),
+					r_mat<int>(bucket_offset)},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
 			compute(
 				permute_buckets{
-					r_mat<int>(bucket_offset),
 					r_vec<int>(index),
 					r_vec<double>(xout),
 					r_vecs_pack<double,int>(x, offset),
-					r_vecs_pack<int,int>(bucket, offset)},
+					r_vecs_pack<int,int>(bucket, offset),
+					r_mat<int>(bucket_offset)},
 				Rf_asInteger(num_threads));
 			break;
 		default:
@@ -239,8 +124,8 @@ SEXP do_find_partition(
 	SEXP out = PROTECT(Rf_allocVector(VECSXP, 8));
 	SET_VECTOR_ELT(out, 0, index);
 	SET_VECTOR_ELT(out, 1, xout);
-	SET_VECTOR_ELT(out, 2, counts);
-	SET_VECTOR_ELT(out, 3, offsetOut);
+	SET_VECTOR_ELT(out, 2, offsetOut);
+	SET_VECTOR_ELT(out, 3, counts);
 	SET_VECTOR_ELT(out, 4, bucket);
 	SET_VECTOR_ELT(out, 5, bucket_counts);
 	SET_VECTOR_ELT(out, 6, bucket_offset);
@@ -248,8 +133,8 @@ SEXP do_find_partition(
 	SEXP names = PROTECT(Rf_allocVector(STRSXP, 8));
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
 	SET_STRING_ELT(names, 1, Rf_mkChar("x"));
-	SET_STRING_ELT(names, 2, Rf_mkChar("counts"));
-	SET_STRING_ELT(names, 3, Rf_mkChar("offset"));
+	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
+	SET_STRING_ELT(names, 3, Rf_mkChar("counts"));
 	SET_STRING_ELT(names, 4, Rf_mkChar("bucket"));
 	SET_STRING_ELT(names, 5, Rf_mkChar("bucket_counts"));
 	SET_STRING_ELT(names, 6, Rf_mkChar("bucket_offset"));

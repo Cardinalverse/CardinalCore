@@ -9,7 +9,7 @@ importFrom("S4Vectors", "DataFrame")
 
 export(
 	"find_intervals",
-	"find_partition",
+	"partition_by_breaks",
 	"qorder",
 	"qsort",
 	"qselect",
