@@ -8,7 +8,7 @@ importFrom("utils", "head")
 importFrom("S4Vectors", "DataFrame")
 
 export(
-	"find_intervals",
+	"find_interval",
 	"partition_by_breaks",
 	"qorder",
 	"qsort",

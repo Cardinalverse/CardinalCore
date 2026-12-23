@@ -2,7 +2,7 @@
 #### Intervals
 ## -----------
 
-find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
+find_interval <- function(x, vec, left.open = FALSE, num.threads = 0L)
 {
 	if ( is.unsorted(vec) || anyNA(vec) )
 		stop("'vec' must be sorted and not contain NAs")
@@ -10,7 +10,7 @@ find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 		vec <- as.double(vec)
 	if ( is.integer(x) && is.double(vec) )
 		x <- as.double(x)
-	.Call(C_do_find_intervals, x, vec, isTRUE(left.open), num.threads)
+	.Call(C_do_find_interval, x, vec, isTRUE(left.open), num.threads)
 }
 
 partition_by_breaks <- function(

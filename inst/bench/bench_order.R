@@ -30,10 +30,10 @@ bench::mark(
 	argsort(keys2))
 	
 v <- sort(keys[sample(length(keys), 10L)])
-bench::mark(find_intervals(keys, v, num.threads=8))
+bench::mark(find_interval(keys, v, num.threads=8))
 bench::mark(argsort(keys, num.threads=8))
 
-# find_intervals
+# find_interval
 set.seed(1)
 x <- runif(1e7)
 y <- sort(x)
@@ -41,17 +41,17 @@ vec <- sort(runif(255L))
 
 bench::mark(
 	findInterval(x, vec),
-	find_intervals(x, vec, num.threads=0),
-	find_intervals(x, vec, num.threads=1),
-	find_intervals(x, vec, num.threads=2),
-	find_intervals(x, vec, num.threads=4),
-	find_intervals(x, vec, num.threads=8))
+	find_interval(x, vec, num.threads=0),
+	find_interval(x, vec, num.threads=1),
+	find_interval(x, vec, num.threads=2),
+	find_interval(x, vec, num.threads=4),
+	find_interval(x, vec, num.threads=8))
 
 bench::mark(
 	findInterval(y, vec),
-	find_intervals(y, vec, num.threads=0),
-	find_intervals(y, vec, num.threads=1),
-	find_intervals(y, vec, num.threads=2),
-	find_intervals(y, vec, num.threads=4),
-	find_intervals(y, vec, num.threads=8))
+	find_interval(y, vec, num.threads=0),
+	find_interval(y, vec, num.threads=1),
+	find_interval(y, vec, num.threads=2),
+	find_interval(y, vec, num.threads=4),
+	find_interval(y, vec, num.threads=8))
 

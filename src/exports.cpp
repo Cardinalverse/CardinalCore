@@ -19,7 +19,7 @@ extern "C" {
 //// Intervals
 //------------
 
-SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
+SEXP do_find_interval(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
 {
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	switch(TYPEOF(x))

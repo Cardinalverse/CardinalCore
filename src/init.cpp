@@ -8,7 +8,7 @@ extern "C" {
 
 //// Sort and order
 //------------------
-SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
+SEXP do_find_interval(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads);
 SEXP do_partition_by_breaks(
 	SEXP x,
 	SEXP breaks, 
@@ -135,7 +135,7 @@ SEXP do_test_expression(SEXP x, SEXP index);
 
 static const R_CallMethodDef callMethods[] = {
 	// Sort and order
-	CALLDEF(do_find_intervals, 4),
+	CALLDEF(do_find_interval, 4),
 	CALLDEF(do_partition_by_breaks, 5),
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qsort, 1),
