@@ -52,7 +52,7 @@ SEXP do_find_intervals(SEXP x, SEXP breaks, SEXP left_open, SEXP num_threads)
 SEXP do_partition_by_breaks(
 	SEXP x, 
 	SEXP breaks, 
-	SEXP right, 
+	SEXP left_open, 
 	SEXP offset, 
 	SEXP num_threads)
 {
@@ -74,7 +74,7 @@ SEXP do_partition_by_breaks(
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<int,int>(x, offset),
 					r_vec<int>(breaks),
-					static_cast<bool>(Rf_asLogical(right))},
+					static_cast<bool>(Rf_asLogical(left_open))},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
@@ -84,7 +84,7 @@ SEXP do_partition_by_breaks(
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<double,int>(x, offset),
 					r_vec<double>(breaks),
-					static_cast<bool>(Rf_asLogical(right))},
+					static_cast<bool>(Rf_asLogical(left_open))},
 				Rf_asInteger(num_threads));
 			break;
 		default:

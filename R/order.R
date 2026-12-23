@@ -16,7 +16,7 @@ find_intervals <- function(x, vec, left.open = FALSE, num.threads = 0L)
 partition_by_breaks <- function(
 	x, 
 	breaks, 
-	right = TRUE, 
+	left.open = FALSE, 
 	sizes = NULL, 
 	num.threads = 0L)
 {
@@ -27,7 +27,7 @@ partition_by_breaks <- function(
 	if ( is.integer(x) && is.double(breaks) )
 		x <- as.double(x)
 	offset <- resolve_partition(sizes, x, num.threads)
-	.Call(C_do_partition_by_breaks, x, breaks, isTRUE(right), offset, num.threads)
+	.Call(C_do_partition_by_breaks, x, breaks, isTRUE(left.open), offset, num.threads)
 }
 
 resolve_partition <- function(sizes, x, num.parts = 0L)
