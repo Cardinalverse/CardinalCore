@@ -33,6 +33,19 @@ v <- sort(keys[sample(length(keys), 10L)])
 bench::mark(find_interval(keys, v, num.threads=8))
 bench::mark(argsort(keys, num.threads=8))
 
+# partition
+set.seed(1)
+g <- sample(6, size=1e7, replace=TRUE)
+f <- factor(g)
+partition_by_group(g, f)
+bench::mark(
+	partition_by_group(g, f, num.threads=0)$x,
+	partition_by_group(g, f, num.threads=1)$x,
+	partition_by_group(g, f, num.threads=2)$x,
+	partition_by_group(g, f, num.threads=4)$x,
+	partition_by_group(g, f, num.threads=8)$x,
+	partition_by_group(g, f, num.threads=16)$x)
+
 # find_interval
 set.seed(1)
 x <- runif(1e7)

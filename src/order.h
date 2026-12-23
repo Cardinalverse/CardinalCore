@@ -528,6 +528,35 @@ struct find_buckets
 	}
 };
 
+template<Num Index, Dim Buckets = Cols>
+struct count_buckets
+{
+	mat<Index> counts;             // out
+	vecs_pack<Index,Index> bucket; // in
+
+	ptrdiff_t ssize() const { return bucket.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+		{
+			vec<Index> _bucket = bucket.get(i);
+			n.fill(0);
+			for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
+			{
+				if ( is_na(_bucket[j]) )
+					_bucket[j] = n.len - 1;
+				++n[_bucket[j]];
+			}
+			if ( Buckets == Cols )
+				counts.row(i).assign(n.borrow());
+			else
+				counts.col(i).assign(n.borrow());
+		}
+	}
+};
+
 template<Num Index, Num T, Dim Buckets = Cols>
 struct permute_buckets
 {

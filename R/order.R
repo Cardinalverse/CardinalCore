@@ -30,6 +30,24 @@ partition_by_breaks <- function(
 	.Call(C_do_partition_by_breaks, x, breaks, isTRUE(left.open), offset, num.threads)
 }
 
+partition_by_group <- function(
+	x, 
+	group, 
+	reorder = TRUE, 
+	sizes = NULL, 
+	num.threads = 0L)
+{
+	offset <- resolve_partition(sizes, x, num.threads)
+	if ( is.factor(group) ) {
+		ugroup <- levels(group)
+		group <- as.integer(group) - 1L
+	} else {
+		ugroup <- if (reorder) sort(unique(group)) else unique(group)
+		group <- as.integer(match(group, ugroup)) - 1L
+	}
+	.Call(C_do_partition_by_group, x, group, ugroup, offset, num.threads)
+}
+
 resolve_partition <- function(sizes, x, num.parts = 0L)
 {
 	if ( is.null(sizes) ) {

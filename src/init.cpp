@@ -15,6 +15,12 @@ SEXP do_partition_by_breaks(
 	SEXP left_open,
 	SEXP offset, 
 	SEXP num_threads);
+SEXP do_partition_by_group(
+	SEXP x,
+	SEXP group, 
+	SEXP ugroup,
+	SEXP offset, 
+	SEXP num_threads);
 SEXP do_qorder(SEXP x);
 SEXP do_qsort(SEXP x);
 SEXP do_qselect(SEXP x, SEXP k);
@@ -137,6 +143,7 @@ static const R_CallMethodDef callMethods[] = {
 	// Sort and order
 	CALLDEF(do_find_interval, 4),
 	CALLDEF(do_partition_by_breaks, 5),
+	CALLDEF(do_partition_by_group, 5),
 	CALLDEF(do_qorder, 1),
 	CALLDEF(do_qsort, 1),
 	CALLDEF(do_qselect, 2),
