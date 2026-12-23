@@ -48,6 +48,34 @@ partition_by_group <- function(
 	.Call(C_do_partition_by_group, x, group, ugroup, offset, num.threads)
 }
 
+bucketsort <- function(
+	x, 
+	breaks, 
+	left.open = FALSE, 
+	sizes = NULL, 
+	num.threads = 0L)
+{
+	if ( is.unsorted(breaks) || anyNA(breaks) )
+		stop("'breaks' must be sorted and not contain NAs")
+	if ( is.double(x) && is.integer(breaks) )
+		breaks <- as.double(breaks)
+	if ( is.integer(x) && is.double(breaks) )
+		x <- as.double(x)
+	offset <- resolve_partition(sizes, x, num.threads)
+	.Call(C_do_bucketsort, x, breaks, isTRUE(left.open), offset, num.threads)
+}
+
+samplesort <- function(
+	x,
+	splitters = 255L,
+	sizes = NULL,
+	num.threads = 0L)
+{
+	k <- min(splitters, length(x) %/% 8L)
+	breaks <- sort(sample(keys, k))
+	bucketsort(x, breaks, sizes=sizes, num.threads=num.threads)
+}
+
 resolve_partition <- function(sizes, x, num.parts = 0L)
 {
 	if ( is.null(sizes) ) {
@@ -123,11 +151,7 @@ argsort <- function(
 	sizes = NULL,
 	num.threads = 0L)
 {
-	offset <- resolve_partition(sizes, keys, num.threads)
-	k <- min(splitters, length(keys) %/% 8L)
-	vec <- sort(sample(keys, k))
-	p <- find_partition(keys, vec, sizes=sizes, num.threads=num.threads)
-	.Call(C_do_keysort, p$x, p$index, p$offset, num.threads)
+	samplesort(keys, splitters=splitters, sizes=sizes, num.threads=num.threads)$index
 }
 
 #### Extrema

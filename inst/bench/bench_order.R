@@ -3,6 +3,7 @@ require(CardinalCore, quietly=TRUE)
 # ordering on doubles
 set.seed(1)
 keys <- runif(1e6)
+s <- samplesort(keys, num.threads=8)
 
 bench::mark(sort(keys), qsort(keys))
 bench::mark(order(keys), qorder(keys))

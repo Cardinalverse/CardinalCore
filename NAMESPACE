@@ -11,6 +11,8 @@ export(
 	"find_interval",
 	"partition_by_breaks",
 	"partition_by_group",
+	"bucketsort",
+	"samplesort",
 	"qorder",
 	"qsort",
 	"qselect",

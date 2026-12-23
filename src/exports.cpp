@@ -214,6 +214,39 @@ SEXP do_partition_by_group(
 	return out;
 }
 
+SEXP do_bucketsort(
+	SEXP x, 
+	SEXP breaks, 
+	SEXP left_open, 
+	SEXP offset, 
+	SEXP num_threads)
+{
+	SEXP out = do_partition_by_breaks(x, breaks, left_open, offset, num_threads);
+	SEXP index = VECTOR_ELT(out, 0);
+	SEXP xout = VECTOR_ELT(out, 1);
+	SEXP out_offset = VECTOR_ELT(out, 2);
+	switch(TYPEOF(xout))
+	{
+		case INTSXP:
+			compute(
+				qsorts_by_key{
+					r_vecs_pack<int,int>(xout, out_offset),
+					r_vecs_pack<int,int>(index, out_offset)},
+				Rf_asInteger(num_threads));
+			break;
+		case REALSXP:
+			compute(
+				qsorts_by_key{
+					r_vecs_pack<double,int>(xout, out_offset),
+					r_vecs_pack<int,int>(index, out_offset)},
+				Rf_asInteger(num_threads));
+			break;
+		default:
+			Rf_error("'x' must be integer or double");
+	}
+	return out;
+}
+
 //// Quicksort and Quickselect
 //----------------------------
 
