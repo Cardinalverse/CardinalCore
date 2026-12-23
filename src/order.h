@@ -561,48 +561,49 @@ struct permute_buckets
 	}
 };
 
+// Compute bucket offsets from bucket counts
 template<Num Index, Dim Buckets = Cols>
 void process_bucket_counts(
-	vec<Index> offset,
-	vec<Index> counts,
-	mat<Index> bucket_offset, 
-	const mat<Index> bucket_counts) noexcept
+	vec<Index> global_offset,
+	vec<Index> global_counts,
+	mat<Index> local_offset, 
+	const mat<Index> local_counts) noexcept
 {
-	assert(offset.len == counts.len + 1);
-	assert(bucket_offset.nrows() == bucket_counts.nrows());
-	assert(bucket_offset.ncols() == bucket_counts.ncols());
-	offset[0] = 0;
+	assert(global_offset.len == global_counts.len + 1);
+	assert(local_offset.nrows() == local_counts.nrows());
+	assert(local_offset.ncols() == local_counts.ncols());
+	global_offset[0] = 0;
 	Index psum = 0;
 	if constexpr ( Buckets == Cols )
 	{
-		assert(counts.len == bucket_counts.ncols());
-		for ( ptrdiff_t j = 0; j < counts.len; ++j )
+		assert(global_counts.len == local_counts.ncols());
+		for ( ptrdiff_t j = 0; j < global_counts.len; ++j )
 		{
-			counts[j] = sum(bucket_counts.col(j));
-			offset[j + 1] = offset[j] + counts[j];
+			global_counts[j] = sum(local_counts.col(j));
+			global_offset[j + 1] = global_offset[j] + global_counts[j];
 		}
-		for ( ptrdiff_t i = 0; i < bucket_counts.ssize(); ++i )
+		for ( ptrdiff_t i = 0; i < local_counts.ssize(); ++i )
 		{
-			ptrdiff_t row = i % bucket_counts.nrows();
-			ptrdiff_t col = i / bucket_counts.nrows();
-			bucket_offset[{row, col}] = psum;
-			psum += bucket_counts[{row, col}];
+			ptrdiff_t row = i % local_counts.nrows();
+			ptrdiff_t col = i / local_counts.nrows();
+			local_offset[{row, col}] = psum;
+			psum += local_counts[{row, col}];
 		}
 	}
 	else
 	{
-		assert(counts.len == bucket_counts.nrows());
-		for ( ptrdiff_t j = 0; j < counts.len; ++j )
+		assert(global_counts.len == local_counts.nrows());
+		for ( ptrdiff_t j = 0; j < global_counts.len; ++j )
 		{
-			counts[j] = sum(bucket_counts.row(j));
-			offset[j + 1] = offset[j] + counts[j];
+			global_counts[j] = sum(local_counts.row(j));
+			global_offset[j + 1] = local_offset[j] + global_counts[j];
 		}
-		for ( ptrdiff_t i = 0; i < bucket_counts.ssize(); ++i )
+		for ( ptrdiff_t i = 0; i < local_counts.ssize(); ++i )
 		{
-			ptrdiff_t row = i / bucket_counts.ncols();
-			ptrdiff_t col = i % bucket_counts.ncols();
-			bucket_offset[{row, col}] = psum;
-			psum += bucket_counts[{row, col}];
+			ptrdiff_t row = i / local_counts.ncols();
+			ptrdiff_t col = i % local_counts.ncols();
+			local_offset[{row, col}] = psum;
+			psum += local_counts[{row, col}];
 		}
 	}
 }

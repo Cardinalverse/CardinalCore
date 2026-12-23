@@ -61,16 +61,16 @@ SEXP do_partition_by_breaks(
 	SEXP bucket = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
-	SEXP offsetOut = PROTECT(Rf_allocVector(INTSXP, k + 1));
-	SEXP counts = PROTECT(Rf_allocVector(INTSXP, k));
-	SEXP bucket_counts = PROTECT(Rf_allocMatrix(INTSXP, p, k));
-	SEXP bucket_offset = PROTECT(Rf_allocMatrix(INTSXP, p, k));
+	SEXP out_offset = PROTECT(Rf_allocVector(INTSXP, k + 1));
+	SEXP out_counts = PROTECT(Rf_allocVector(INTSXP, k));
+	SEXP local_counts = PROTECT(Rf_allocMatrix(INTSXP, p, k));
+	SEXP local_offset = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
 			compute(
 				find_buckets{
-					r_mat<int>(bucket_counts),
+					r_mat<int>(local_counts),
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<int,int>(x, offset),
 					r_vec<int>(breaks),
@@ -80,7 +80,7 @@ SEXP do_partition_by_breaks(
 		case REALSXP:
 			compute(
 				find_buckets{
-					r_mat<int>(bucket_counts),
+					r_mat<int>(local_counts),
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<double,int>(x, offset),
 					r_vec<double>(breaks),
@@ -91,10 +91,10 @@ SEXP do_partition_by_breaks(
 			Rf_error("'x' must be integer or double");
 	}
 	process_bucket_counts(
-		r_vec<int>(offsetOut),
-		r_vec<int>(counts),
-		r_mat<int>(bucket_offset),
-		r_mat<int>(bucket_counts));
+		r_vec<int>(out_offset),
+		r_vec<int>(out_counts),
+		r_mat<int>(local_offset),
+		r_mat<int>(local_counts));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
@@ -104,7 +104,7 @@ SEXP do_partition_by_breaks(
 					r_vec<int>(xout),
 					r_vecs_pack<int,int>(x, offset),
 					r_vecs_pack<int,int>(bucket, offset),
-					r_mat<int>(bucket_offset)},
+					r_mat<int>(local_offset)},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
@@ -114,7 +114,7 @@ SEXP do_partition_by_breaks(
 					r_vec<double>(xout),
 					r_vecs_pack<double,int>(x, offset),
 					r_vecs_pack<int,int>(bucket, offset),
-					r_mat<int>(bucket_offset)},
+					r_mat<int>(local_offset)},
 				Rf_asInteger(num_threads));
 			break;
 		default:
@@ -124,11 +124,11 @@ SEXP do_partition_by_breaks(
 	SEXP out = PROTECT(Rf_allocVector(VECSXP, 8));
 	SET_VECTOR_ELT(out, 0, index);
 	SET_VECTOR_ELT(out, 1, xout);
-	SET_VECTOR_ELT(out, 2, offsetOut);
-	SET_VECTOR_ELT(out, 3, counts);
+	SET_VECTOR_ELT(out, 2, out_offset);
+	SET_VECTOR_ELT(out, 3, out_counts);
 	SET_VECTOR_ELT(out, 4, bucket);
-	SET_VECTOR_ELT(out, 5, bucket_counts);
-	SET_VECTOR_ELT(out, 6, bucket_offset);
+	SET_VECTOR_ELT(out, 5, local_counts);
+	SET_VECTOR_ELT(out, 6, local_offset);
 	SET_VECTOR_ELT(out, 7, breaks);
 	SEXP names = PROTECT(Rf_allocVector(STRSXP, 8));
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
@@ -136,8 +136,8 @@ SEXP do_partition_by_breaks(
 	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
 	SET_STRING_ELT(names, 3, Rf_mkChar("counts"));
 	SET_STRING_ELT(names, 4, Rf_mkChar("bucket"));
-	SET_STRING_ELT(names, 5, Rf_mkChar("bucket_counts"));
-	SET_STRING_ELT(names, 6, Rf_mkChar("bucket_offset"));
+	SET_STRING_ELT(names, 5, Rf_mkChar("local_counts"));
+	SET_STRING_ELT(names, 6, Rf_mkChar("local_offset"));
 	SET_STRING_ELT(names, 7, Rf_mkChar("breaks"));
 	Rf_setAttrib(out, R_NamesSymbol, names);
 	UNPROTECT(9);
@@ -2568,7 +2568,7 @@ SEXP do_peaks_summary(
 {
 	if ( LENGTH(y) != LENGTH(x) )
 		Rf_error("'y' and 'x' must have the same length");
-	SEXP counts = PROTECT(Rf_allocVector(INTSXP, XLENGTH(offset) - 1));
+	SEXP out_counts = PROTECT(Rf_allocVector(INTSXP, XLENGTH(offset) - 1));
 	switch(TYPEOF(y))
 	{
 		case INTSXP:
@@ -2578,7 +2578,7 @@ SEXP do_peaks_summary(
 				case INTSXP:
 					compute(
 						peaks_counts{
-							r_vec<int>(counts),
+							r_vec<int>(out_counts),
 							r_vecs_pack<int,int>(y, offset),
 							r_vecs_pack<int,int>(x, offset),
 							Rf_asInteger(k)},
@@ -2587,7 +2587,7 @@ SEXP do_peaks_summary(
 				case REALSXP:
 					compute(
 						peaks_counts{
-							r_vec<int>(counts),
+							r_vec<int>(out_counts),
 							r_vecs_pack<int,int>(y, offset),
 							r_vecs_pack<double,int>(x, offset),
 							Rf_asInteger(k)},
@@ -2605,7 +2605,7 @@ SEXP do_peaks_summary(
 				case INTSXP:
 					compute(
 						peaks_counts{
-							r_vec<int>(counts),
+							r_vec<int>(out_counts),
 							r_vecs_pack<double,int>(y, offset),
 							r_vecs_pack<int,int>(x, offset),
 							Rf_asInteger(k)},
@@ -2614,7 +2614,7 @@ SEXP do_peaks_summary(
 				case REALSXP:
 					compute(
 						peaks_counts{
-							r_vec<int>(counts),
+							r_vec<int>(out_counts),
 							r_vecs_pack<double,int>(y, offset),
 							r_vecs_pack<double,int>(x, offset),
 							Rf_asInteger(k)},
@@ -2628,16 +2628,16 @@ SEXP do_peaks_summary(
 		default:
 			Rf_error("'y' must be integer or double");
 	}
-	SEXP offsetOut = PROTECT(Rf_allocVector(INTSXP, 1 + XLENGTH(counts)));
-	int * poffsetOut = INTEGER(offsetOut);
-	int * pcounts = INTEGER(counts);
-	for ( ptrdiff_t i = 0; i < XLENGTH(offsetOut); ++i ) {
+	SEXP out_offset = PROTECT(Rf_allocVector(INTSXP, 1 + XLENGTH(out_counts)));
+	int * pout_offset = INTEGER(out_offset);
+	int * pout_counts = INTEGER(out_counts);
+	for ( ptrdiff_t i = 0; i < XLENGTH(out_offset); ++i ) {
 		if ( i == 0 )
-			poffsetOut[i] = 0;
+			pout_offset[i] = 0;
 		else
-			poffsetOut[i] = poffsetOut[i - 1] + pcounts[i - 1];
+			pout_offset[i] = pout_offset[i - 1] + pout_counts[i - 1];
 	}
-	ptrdiff_t xlen = poffsetOut[XLENGTH(counts)];
+	ptrdiff_t xlen = pout_offset[XLENGTH(out_counts)];
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, xlen));
 	SEXP snrs = PROTECT(Rf_allocVector(REALSXP, xlen));
 	SEXP maxs = PROTECT(Rf_allocVector(REALSXP, xlen));
@@ -2654,13 +2654,13 @@ SEXP do_peaks_summary(
 				case INTSXP:
 					compute(
 						peaks_summaries{
-							r_vecs_pack<int,int>(index, offsetOut),
-							r_vecs_pack<double,int>(snrs, offsetOut),
-							r_vecs_pack<double,int>(maxs, offsetOut),
-							r_vecs_pack<double,int>(sums, offsetOut),
-							r_vecs_pack<double,int>(areas, offsetOut),
-							r_vecs_pack<double,int>(widths, offsetOut),
-							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(index, out_offset),
+							r_vecs_pack<double,int>(snrs, out_offset),
+							r_vecs_pack<double,int>(maxs, out_offset),
+							r_vecs_pack<double,int>(sums, out_offset),
+							r_vecs_pack<double,int>(areas, out_offset),
+							r_vecs_pack<double,int>(widths, out_offset),
+							r_vecs_pack<double,int>(centroids, out_offset),
 							r_vecs_pack<int,int>(y, offset),
 							r_vecs_pack<int,int>(x, offset),
 							Rf_asInteger(k),
@@ -2672,13 +2672,13 @@ SEXP do_peaks_summary(
 				case REALSXP:
 					compute(
 						peaks_summaries{
-							r_vecs_pack<int,int>(index, offsetOut),
-							r_vecs_pack<double,int>(snrs, offsetOut),
-							r_vecs_pack<double,int>(maxs, offsetOut),
-							r_vecs_pack<double,int>(sums, offsetOut),
-							r_vecs_pack<double,int>(areas, offsetOut),
-							r_vecs_pack<double,int>(widths, offsetOut),
-							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(index, out_offset),
+							r_vecs_pack<double,int>(snrs, out_offset),
+							r_vecs_pack<double,int>(maxs, out_offset),
+							r_vecs_pack<double,int>(sums, out_offset),
+							r_vecs_pack<double,int>(areas, out_offset),
+							r_vecs_pack<double,int>(widths, out_offset),
+							r_vecs_pack<double,int>(centroids, out_offset),
 							r_vecs_pack<int,int>(y, offset),
 							r_vecs_pack<double,int>(x, offset),
 							Rf_asInteger(k),
@@ -2699,13 +2699,13 @@ SEXP do_peaks_summary(
 				case INTSXP:
 					compute(
 						peaks_summaries{
-							r_vecs_pack<int,int>(index, offsetOut),
-							r_vecs_pack<double,int>(snrs, offsetOut),
-							r_vecs_pack<double,int>(maxs, offsetOut),
-							r_vecs_pack<double,int>(sums, offsetOut),
-							r_vecs_pack<double,int>(areas, offsetOut),
-							r_vecs_pack<double,int>(widths, offsetOut),
-							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(index, out_offset),
+							r_vecs_pack<double,int>(snrs, out_offset),
+							r_vecs_pack<double,int>(maxs, out_offset),
+							r_vecs_pack<double,int>(sums, out_offset),
+							r_vecs_pack<double,int>(areas, out_offset),
+							r_vecs_pack<double,int>(widths, out_offset),
+							r_vecs_pack<double,int>(centroids, out_offset),
 							r_vecs_pack<double,int>(y, offset),
 							r_vecs_pack<int,int>(x, offset),
 							Rf_asInteger(k),
@@ -2717,13 +2717,13 @@ SEXP do_peaks_summary(
 				case REALSXP:
 					compute(
 						peaks_summaries{
-							r_vecs_pack<int,int>(index, offsetOut),
-							r_vecs_pack<double,int>(snrs, offsetOut),
-							r_vecs_pack<double,int>(maxs, offsetOut),
-							r_vecs_pack<double,int>(sums, offsetOut),
-							r_vecs_pack<double,int>(areas, offsetOut),
-							r_vecs_pack<double,int>(widths, offsetOut),
-							r_vecs_pack<double,int>(centroids, offsetOut),
+							r_vecs_pack<int,int>(index, out_offset),
+							r_vecs_pack<double,int>(snrs, out_offset),
+							r_vecs_pack<double,int>(maxs, out_offset),
+							r_vecs_pack<double,int>(sums, out_offset),
+							r_vecs_pack<double,int>(areas, out_offset),
+							r_vecs_pack<double,int>(widths, out_offset),
+							r_vecs_pack<double,int>(centroids, out_offset),
 							r_vecs_pack<double,int>(y, offset),
 							r_vecs_pack<double,int>(x, offset),
 							Rf_asInteger(k),
@@ -2750,8 +2750,8 @@ SEXP do_peaks_summary(
 	SET_VECTOR_ELT(out, 4, areas);
 	SET_VECTOR_ELT(out, 5, widths);
 	SET_VECTOR_ELT(out, 6, centroids);
-	SET_VECTOR_ELT(out, 7, offsetOut);
-	SET_VECTOR_ELT(out, 8, counts);
+	SET_VECTOR_ELT(out, 7, out_offset);
+	SET_VECTOR_ELT(out, 8, out_counts);
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
 	SET_STRING_ELT(names, 1, Rf_mkChar("snr"));
 	SET_STRING_ELT(names, 2, Rf_mkChar("max"));
