@@ -496,6 +496,7 @@ template<Num Index, Num T, Dim Buckets = Cols>
 struct find_buckets
 {
 	mat<Index> counts;             // out
+	mat<Index> nobs;               // out
 	vecs_pack<Index,Index> bucket; // out
 	vecs_pack<T,Index> x;          // in
 	vec<T> breaks;                 // in
@@ -505,7 +506,9 @@ struct find_buckets
 
 	void operator()(bounds b, task ctx)
 	{
-		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
+		Index n = (Buckets == Cols) ? counts.ncols() : counts.nrows();
+		local_vec<Index> _nobs{n};
+		local_vec<Index> _counts{n};
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
 			vec<Index> _bucket = bucket.get(i);
@@ -513,17 +516,24 @@ struct find_buckets
 				find_interval<LeftOpen>(_bucket, x.get(i), breaks);
 			else
 				find_interval<RightOpen>(_bucket, x.get(i), breaks);
-			n.fill(0);
+			_nobs.fill(0);
+			_counts.fill(0);
 			for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
 			{
 				if ( is_na(_bucket[j]) )
-					_bucket[j] = n.len - 1;
-				++n[_bucket[j]];
+					_bucket[j] = n - 1;
+				else
+					++_nobs[_bucket[j]];
+				++_counts[_bucket[j]];
 			}
-			if ( Buckets == Cols )
-				counts.row(i).assign(n.borrow());
-			else
-				counts.col(i).assign(n.borrow());
+			if ( Buckets == Cols ) {
+				nobs.row(i).assign(_nobs.borrow());
+				counts.row(i).assign(_counts.borrow());
+			}
+			else {
+				nobs.col(i).assign(_nobs.borrow());
+				counts.col(i).assign(_counts.borrow());
+			}
 		}
 	}
 };
@@ -532,27 +542,37 @@ template<Num Index, Dim Buckets = Cols>
 struct count_buckets
 {
 	mat<Index> counts;             // out
+	mat<Index> nobs;               // out
 	vecs_pack<Index,Index> bucket; // in
 
 	ptrdiff_t ssize() const { return bucket.ssize(); }
 
 	void operator()(bounds b, task ctx)
 	{
-		local_vec<Index> n{Buckets == Cols ? counts.ncols() : counts.nrows()};
+		Index n = (Buckets == Cols) ? counts.ncols() : counts.nrows();
+		local_vec<Index> _nobs{n};
+		local_vec<Index> _counts{n};
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 		{
 			vec<Index> _bucket = bucket.get(i);
-			n.fill(0);
+			_nobs.fill(0);
+			_counts.fill(0);
 			for ( ptrdiff_t j = 0; j < _bucket.len; ++j )
 			{
 				if ( is_na(_bucket[j]) )
-					_bucket[j] = n.len - 1;
-				++n[_bucket[j]];
+					_bucket[j] = n - 1;
+				else
+					++_nobs[_bucket[j]];
+				++_counts[_bucket[j]];
 			}
-			if ( Buckets == Cols )
-				counts.row(i).assign(n.borrow());
-			else
-				counts.col(i).assign(n.borrow());
+			if ( Buckets == Cols ) {
+				nobs.row(i).assign(_nobs.borrow());
+				counts.row(i).assign(_counts.borrow());
+			}
+			else {
+				nobs.col(i).assign(_nobs.borrow());
+				counts.col(i).assign(_counts.borrow());
+			}
 		}
 	}
 };
@@ -595,9 +615,12 @@ template<Num Index, Dim Buckets = Cols>
 void process_bucket_counts(
 	vec<Index> global_offset,
 	vec<Index> global_counts,
+	vec<Index> global_nobs,
 	mat<Index> local_offset, 
-	const mat<Index> local_counts) noexcept
+	const mat<Index> local_counts,
+	const mat<Index> local_nobs) noexcept
 {
+	assert(global_nobs.len == global_counts.len);
 	assert(global_offset.len == global_counts.len + 1);
 	assert(local_offset.nrows() == local_counts.nrows());
 	assert(local_offset.ncols() == local_counts.ncols());
@@ -605,9 +628,11 @@ void process_bucket_counts(
 	Index psum = 0;
 	if constexpr ( Buckets == Cols )
 	{
+		assert(global_nobs.len == local_nobs.ncols());
 		assert(global_counts.len == local_counts.ncols());
 		for ( ptrdiff_t j = 0; j < global_counts.len; ++j )
 		{
+			global_nobs[j] = sum(local_nobs.col(j));
 			global_counts[j] = sum(local_counts.col(j));
 			global_offset[j + 1] = global_offset[j] + global_counts[j];
 		}
@@ -621,9 +646,11 @@ void process_bucket_counts(
 	}
 	else
 	{
+		assert(global_nobs.len == local_nobs.nrows());
 		assert(global_counts.len == local_counts.nrows());
 		for ( ptrdiff_t j = 0; j < global_counts.len; ++j )
 		{
+			global_nobs[j] = sum(local_nobs.row(j));
 			global_counts[j] = sum(local_counts.row(j));
 			global_offset[j + 1] = local_offset[j] + global_counts[j];
 		}
