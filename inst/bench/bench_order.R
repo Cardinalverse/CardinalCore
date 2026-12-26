@@ -3,6 +3,7 @@ require(CardinalCore, quietly=TRUE)
 # ordering on doubles
 set.seed(1)
 keys <- runif(1e6)
+keys <- replace(keys, sample(length(keys), 100L), NA_real_)
 s <- samplesort(keys, num.threads=8)
 
 bench::mark(sort(keys), qsort(keys))
@@ -19,6 +20,7 @@ bench::mark(
 	argsort(keys, num.threads=4),
 	argsort(keys, num.threads=8),
 	argsort(keys, num.threads=16))
+s <- samplesort(keys, num.threads=8)
 
 set.seed(1)
 keys <- runif(2.5e8)
@@ -32,6 +34,7 @@ bench::mark(
 	
 v <- sort(keys[sample(length(keys), 10L)])
 bench::mark(find_interval(keys, v, num.threads=8))
+bench::mark(partition_by_breaks(keys, v, num.threads=8))
 bench::mark(argsort(keys, num.threads=8))
 
 # partition

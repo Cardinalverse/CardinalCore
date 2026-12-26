@@ -126,268 +126,6 @@ bool is_unsorted(V x) noexcept
 	return false;
 }
 
-//// Insertion sort
-//-----------------
-// Sorting small arrays
-
-// Sort an vector x in [b.start, b.stop)
-template<Ord V>
-void isort(V x, bounds b) noexcept
-{
-	for ( ptrdiff_t i = b.start + 1; i < b.stop; ++i )
-	{
-		ptrdiff_t j = i;
-		while ( j > b.start && x.compare(j, j - 1) < 0 )
-		{
-			x.swap(j, j - 1);
-			--j;
-		}
-	}
-}
-
-// Sort a vector x
-template<Ord V>
-void isort(V x) noexcept
-{
-	isort(x, {0, x.ssize()});
-}
-
-//// QuickSort
-//------------
-// Pivot-based comparison sorting
-
-// Select a pivot and partition range [x[lo], x[hi]]
-// - All x[i] left of pivot are <= pivot
-// - All x[i] right of pivot are >= pivot
-// - Returns the pivot
-template<Ord V>
-ptrdiff_t partition(V x, const ptrdiff_t lo, const ptrdiff_t hi) noexcept
-{
-	// invariants
-	assert(lo <= hi);
-	assert(0 <= lo && lo < x.ssize());
-	assert(0 <= hi && hi < x.ssize());
-	// Sedgewick's median of 1st/mid/last
-	ptrdiff_t mid = (lo + hi) / 2;
-	if ( x.compare(mid, lo) < 0 ) x.swap(mid, lo);
-	if ( x.compare(hi, lo) < 0 ) x.swap(hi, lo);
-	if ( x.compare(hi, mid) < 0 ) x.swap(hi, mid);
-	// if n <= 3 then return early
-	if ( hi - lo < 3 ) return mid;
-	ptrdiff_t p = hi - 1;
-	// park pivot
-	x.swap(mid, p);
-	// prepare pointers
-	ptrdiff_t i = lo;
-	ptrdiff_t j = p;
-	// use Hoare's partition method
-	while(true)
-	{
-		// find next item not less than pivot
-		while ( x.compare(++i, p) < 0 ) {};
-		// find next item not greater than pivot
-		while ( x.compare(--j, p) > 0 ) {};
-		// check if pointers crossed
-		if ( i >= j ) break;
-		// swap pointers
-		x.swap(i, j);
-	}
-	// swap pivot to final position
-	x.swap(i, p);
-	// return index
-	return i;
-}
-
-// Sort an vector x in [b.start, b.stop)
-template<Ord V>
-void qsort(V x, const bounds b)
-{
-	// invariants
-	assert(b.start <= b.stop);
-	assert(0 <= b.start && b.start <= x.ssize());
-	assert(0 <= b.stop && b.stop <= x.ssize());
-	// check for small array
-	if ( b.stop - b.start <= SMALL_SORT_THRESHOLD )
-	{
-		isort(x, b);
-		return;
-	}
-	// initialize stack
-	ptrdiff_t top = -1;
-	struct frame { ptrdiff_t lo, hi; };
-	auto stack = std::make_unique<frame[]>(max_depth(b.stop - b.start));
-	stack[++top] = {b.start, b.stop - 1};
-	// recursively partition the array
-	while ( top >= 0 )
-	{
-		// pop and partition current subarray
-		frame cur = stack[top--];
-		// check for small subarray
-		if ( cur.hi - cur.lo < SMALL_SORT_THRESHOLD )
-		{
-			isort(x, {cur.lo, cur.hi + 1});
-			continue;
-		}
-		ptrdiff_t p = partition(x, cur.lo, cur.hi);
-		// push larger subarray then smaller subarray
-		if ( p - cur.lo < cur.hi - p )
-		{
-			// left < right => push right, then left
-			if ( p + 1 < cur.hi )
-				stack[++top] = {p + 1, cur.hi};
-			if ( p - 1 > cur.lo )
-				stack[++top] = {cur.lo, p - 1};
-		}
-		else
-		{
-			// left > right => push left, then right
-			if ( p - 1 > cur.lo )
-				stack[++top] = {cur.lo, p - 1};
-			if ( p + 1 < cur.hi )
-				stack[++top] = {p + 1, cur.hi};
-		}
-	}
-}
-
-// Sort a vector x
-template<Ord V>
-void qsort(V x)
-{ 
-	qsort(x, {0, x.ssize()});
-}
-
-// Sort indices of a vector x
-template<Ord Index, Vec V>
-void qsort_index(Index index, const V x, const bounds b)
-{
-	qsort(vec_ordered<V,Index>{x, index}, b);
-}
-
-template<Ord Index, Vec V>
-void qsort_index(Index index, const V x)
-{
-	qsort_index(index, x, {0, index.ssize()});
-}
-
-// Sort vector x by keys
-template<Ord Keys, Ord V>
-void qsort_by_key(Keys keys, V x, const bounds b)
-{
-	qsort(vec_keyed<V,Keys>{x, keys}, b);
-}
-
-template<Ord Keys, Ord V>
-void qsort_by_key(Keys keys, V x)
-{
-	qsort_by_key(keys, x, {0, keys.ssize()});
-}
-
-template<Num T, Num Keys, Num Index>
-struct qsorts_by_key
-{
-	vecs_pack<Keys,Index> keys; // out
-	vecs_pack<T,Index> x;       // out
-
-	ptrdiff_t ssize() const { return keys.ssize(); }
-
-	void operator()(bounds b, task ctx)
-	{
-		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
-			qsort_by_key(keys.get(i), x.get(i));
-	}
-};
-
-//// QuickSelect
-//--------------
-// Pivot-based comparison selection
-
-// Select k-th ranked element in vector x in [b.start, b.stop)
-template<Ord V, Num Rank>
-auto qselect(V x, const Rank k, const bounds b) noexcept
-{
-	// invariants
-	assert(b.start <= b.stop);
-	assert(0 <= b.start && b.start <= x.ssize());
-	assert(0 <= b.stop && b.stop <= x.ssize());
-	assert(0 <= k && k < x.ssize());
-	// recursively partition the array
-	ptrdiff_t lo = b.start;
-	ptrdiff_t hi = b.stop - 1;
-	do {
-		if ( lo == hi )
-			return x[lo];
-		ptrdiff_t p = partition(x, lo, hi);
-		// return k-th element or partition again
-		if ( k == p )
-			return x[k];
-		else if ( k < p )
-			hi = p - 1;
-		else
-			lo = p + 1;
-	}
-	while (true);
-}
-
-// Select k-th ranked element in vector x
-template<Ord V, Num Rank>
-auto qselect(V x, const Rank k) noexcept
-{
-	return qselect(x, k, {0, x.ssize()});
-}
-
-// Select k-th ranked index of vector x in [index[b.start], index[b.stop])
-template<Ord Index, Vec V, Num Rank>
-auto qselect_index(Index index, const V x, const Rank k, const bounds b) noexcept
-{
-	return qselect(vec_ordered<V,Index>{x, index}, k, b);
-}
-
-// Select k-th ranked index of vector x
-template<Ord Index, Vec V, Num Rank>
-auto qselect_index(Index index, const V x, const Rank k) noexcept
-{
-	return qselect(vec_ordered<V,Index>{x, index}, k, {0, index.ssize()});
-}
-
-//// Median and MAD
-//-----------------
-
-// Computes median of array x
-// - NA/missing/incomparable values are ignored
-template<Vec V>
-double qmedian(const V x)
-{
-	if ( x.ssize() == 0 )
-		return na_value<double>();
-	// initialize index
-	local_vec<typeof_vec<V>> xout{x.ssize()};
-	xout.assign(x);
-	// find count of non-NA items
-	ptrdiff_t n = nobs(mask(x));
-	// compute median
-	ptrdiff_t k = n / 2;
-	if ( n % 2 == 0 )
-	{
-		double m1 = qselect(xout.borrow(), k - 1);
-		double m2 = qselect(xout.borrow(), k);
-		return 0.5 * (m1 + m2);
-	}
-	else
-	{
-		return qselect(xout.borrow(), k);
-	}
-}
-
-// Computes MAD (Median Absolute Deviation) of array x
-// - Default constant is chosen so SD ~= MAD for if x ~ Normal
-template<Vec V>
-double qmad(const V x, double center, double constant = 1.4826)
-{
-	if ( x.ssize() == 0 )
-		return na_value<double>();
-	return constant * qmedian(abs(x - center));
-}
-
 //// Bucketing
 //-------------
 
@@ -662,6 +400,268 @@ void process_bucket_counts(
 			psum += local_counts[{row, col}];
 		}
 	}
+}
+
+//// Insertion sort
+//-----------------
+// Sorting small arrays
+
+// Sort an vector x in [b.start, b.stop)
+template<Ord V>
+void isort(V x, bounds b) noexcept
+{
+	for ( ptrdiff_t i = b.start + 1; i < b.stop; ++i )
+	{
+		ptrdiff_t j = i;
+		while ( j > b.start && x.compare(j, j - 1) < 0 )
+		{
+			x.swap(j, j - 1);
+			--j;
+		}
+	}
+}
+
+// Sort a vector x
+template<Ord V>
+void isort(V x) noexcept
+{
+	isort(x, {0, x.ssize()});
+}
+
+//// QuickSort
+//------------
+// Pivot-based comparison sorting
+
+// Select a pivot and partition range [x[lo], x[hi]]
+// - All x[i] left of pivot are <= pivot
+// - All x[i] right of pivot are >= pivot
+// - Returns the pivot
+template<Ord V>
+ptrdiff_t partition(V x, const ptrdiff_t lo, const ptrdiff_t hi) noexcept
+{
+	// invariants
+	assert(lo <= hi);
+	assert(0 <= lo && lo < x.ssize());
+	assert(0 <= hi && hi < x.ssize());
+	// Sedgewick's median of 1st/mid/last
+	ptrdiff_t mid = (lo + hi) / 2;
+	if ( x.compare(mid, lo) < 0 ) x.swap(mid, lo);
+	if ( x.compare(hi, lo) < 0 ) x.swap(hi, lo);
+	if ( x.compare(hi, mid) < 0 ) x.swap(hi, mid);
+	// if n <= 3 then return early
+	if ( hi - lo < 3 ) return mid;
+	ptrdiff_t p = hi - 1;
+	// park pivot
+	x.swap(mid, p);
+	// prepare pointers
+	ptrdiff_t i = lo;
+	ptrdiff_t j = p;
+	// use Hoare's partition method
+	while(true)
+	{
+		// find next item not less than pivot
+		while ( x.compare(++i, p) < 0 ) {};
+		// find next item not greater than pivot
+		while ( x.compare(--j, p) > 0 ) {};
+		// check if pointers crossed
+		if ( i >= j ) break;
+		// swap pointers
+		x.swap(i, j);
+	}
+	// swap pivot to final position
+	x.swap(i, p);
+	// return index
+	return i;
+}
+
+// Sort an vector x in [b.start, b.stop)
+template<Ord V>
+void qsort(V x, const bounds b)
+{
+	// invariants
+	assert(b.start <= b.stop);
+	assert(0 <= b.start && b.start <= x.ssize());
+	assert(0 <= b.stop && b.stop <= x.ssize());
+	// check for small array
+	if ( b.stop - b.start <= SMALL_SORT_THRESHOLD )
+	{
+		isort(x, b);
+		return;
+	}
+	// initialize stack
+	ptrdiff_t top = -1;
+	struct frame { ptrdiff_t lo, hi; };
+	auto stack = std::make_unique<frame[]>(max_depth(b.stop - b.start));
+	stack[++top] = {b.start, b.stop - 1};
+	// recursively partition the array
+	while ( top >= 0 )
+	{
+		// pop and partition current subarray
+		frame cur = stack[top--];
+		// check for small subarray
+		if ( cur.hi - cur.lo < SMALL_SORT_THRESHOLD )
+		{
+			isort(x, {cur.lo, cur.hi + 1});
+			continue;
+		}
+		ptrdiff_t p = partition(x, cur.lo, cur.hi);
+		// push larger subarray then smaller subarray
+		if ( p - cur.lo < cur.hi - p )
+		{
+			// left < right => push right, then left
+			if ( p + 1 < cur.hi )
+				stack[++top] = {p + 1, cur.hi};
+			if ( p - 1 > cur.lo )
+				stack[++top] = {cur.lo, p - 1};
+		}
+		else
+		{
+			// left > right => push left, then right
+			if ( p - 1 > cur.lo )
+				stack[++top] = {cur.lo, p - 1};
+			if ( p + 1 < cur.hi )
+				stack[++top] = {p + 1, cur.hi};
+		}
+	}
+}
+
+// Sort a vector x
+template<Ord V>
+void qsort(V x)
+{ 
+	qsort(x, {0, x.ssize()});
+}
+
+// Sort indices of a vector x
+template<Ord Index, Vec V>
+void qsort_index(Index index, const V x, const bounds b)
+{
+	qsort(vec_ordered<V,Index>{x, index}, b);
+}
+
+template<Ord Index, Vec V>
+void qsort_index(Index index, const V x)
+{
+	qsort_index(index, x, {0, index.ssize()});
+}
+
+// Sort vector x by keys
+template<Ord Keys, Ord V>
+void qsort_by_key(Keys keys, V x, const bounds b)
+{
+	qsort(vec_keyed<V,Keys>{x, keys}, b);
+}
+
+template<Ord Keys, Ord V>
+void qsort_by_key(Keys keys, V x)
+{
+	qsort_by_key(keys, x, {0, keys.ssize()});
+}
+
+template<Num T, Num Keys, Num Index>
+struct qsorts_by_key
+{
+	vecs_pack<Keys,Index> keys; // out
+	vecs_pack<T,Index> x;       // out
+
+	ptrdiff_t ssize() const { return keys.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+			qsort_by_key(keys.get(i), x.get(i));
+	}
+};
+
+//// QuickSelect
+//--------------
+// Pivot-based comparison selection
+
+// Select k-th ranked element in vector x in [b.start, b.stop)
+template<Ord V, Num Rank>
+auto qselect(V x, const Rank k, const bounds b) noexcept
+{
+	// invariants
+	assert(b.start <= b.stop);
+	assert(0 <= b.start && b.start <= x.ssize());
+	assert(0 <= b.stop && b.stop <= x.ssize());
+	assert(0 <= k && k < x.ssize());
+	// recursively partition the array
+	ptrdiff_t lo = b.start;
+	ptrdiff_t hi = b.stop - 1;
+	do {
+		if ( lo == hi )
+			return x[lo];
+		ptrdiff_t p = partition(x, lo, hi);
+		// return k-th element or partition again
+		if ( k == p )
+			return x[k];
+		else if ( k < p )
+			hi = p - 1;
+		else
+			lo = p + 1;
+	}
+	while (true);
+}
+
+// Select k-th ranked element in vector x
+template<Ord V, Num Rank>
+auto qselect(V x, const Rank k) noexcept
+{
+	return qselect(x, k, {0, x.ssize()});
+}
+
+// Select k-th ranked index of vector x in [index[b.start], index[b.stop])
+template<Ord Index, Vec V, Num Rank>
+auto qselect_index(Index index, const V x, const Rank k, const bounds b) noexcept
+{
+	return qselect(vec_ordered<V,Index>{x, index}, k, b);
+}
+
+// Select k-th ranked index of vector x
+template<Ord Index, Vec V, Num Rank>
+auto qselect_index(Index index, const V x, const Rank k) noexcept
+{
+	return qselect(vec_ordered<V,Index>{x, index}, k, {0, index.ssize()});
+}
+
+//// Median and MAD
+//-----------------
+
+// Computes median of array x
+// - NA/missing/incomparable values are ignored
+template<Vec V>
+double qmedian(const V x)
+{
+	if ( x.ssize() == 0 )
+		return na_value<double>();
+	// initialize index
+	local_vec<typeof_vec<V>> xout{x.ssize()};
+	xout.assign(x);
+	// find count of non-NA items
+	ptrdiff_t n = nobs(mask(x));
+	// compute median
+	ptrdiff_t k = n / 2;
+	if ( n % 2 == 0 )
+	{
+		double m1 = qselect(xout.borrow(), k - 1);
+		double m2 = qselect(xout.borrow(), k);
+		return 0.5 * (m1 + m2);
+	}
+	else
+	{
+		return qselect(xout.borrow(), k);
+	}
+}
+
+// Computes MAD (Median Absolute Deviation) of array x
+// - Default constant is chosen so SD ~= MAD for if x ~ Normal
+template<Vec V>
+double qmad(const V x, double center, double constant = 1.4826)
+{
+	if ( x.ssize() == 0 )
+		return na_value<double>();
+	return constant * qmedian(abs(x - center));
 }
 
 //// Extrema
