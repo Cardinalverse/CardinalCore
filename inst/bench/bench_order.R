@@ -24,7 +24,10 @@ s <- samplesort(keys, num.threads=8)
 
 set.seed(1)
 keys <- runif(2.5e8)
-bench::mark(order(keys), argsort(keys, num.threads=16))
+bench::mark(
+	order(keys),
+	argsort(keys, num.threads=8),
+	argsort(keys, num.threads=16))
 
 keys2 <- sort(keys)
 bench::mark(

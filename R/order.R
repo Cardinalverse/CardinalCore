@@ -68,11 +68,19 @@ bucketsort <- function(
 samplesort <- function(
 	x,
 	splitters = 255L,
+	k = log2(length(x)) %/% 5L,
 	sizes = NULL,
 	num.threads = 0L)
 {
-	k <- min(splitters, length(x) %/% 8L)
-	breaks <- sort(sample(x, k))
+	if ( length(splitters) == 1L ) {
+		k <- max(1L, k)
+		b <- max(1L, min(splitters, length(x) %/% 5L))
+		xs <- sort(sample(x, k * b))
+		i <- seq(from=k, by=k, length.out=min(b, length(xs)))
+		breaks <- xs[i]
+	} else {
+		breaks <- sort(x[splitters])
+	}
 	bucketsort(x, breaks, sizes=sizes, num.threads=num.threads)
 }
 
