@@ -57,23 +57,20 @@ SEXP do_partition_by_breaks(
 	SEXP num_threads)
 {
 	R_xlen_t p = XLENGTH(offset) - 1;
-	R_xlen_t k = XLENGTH(breaks) + 1;
-	SEXP bucket = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
+	R_xlen_t k = XLENGTH(breaks) + 2;
 	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
 	SEXP out_offset = PROTECT(Rf_allocVector(INTSXP, k + 1));
 	SEXP out_counts = PROTECT(Rf_allocVector(INTSXP, k));
-	SEXP out_nobs = PROTECT(Rf_allocVector(INTSXP, k));
 	SEXP local_offset = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	SEXP local_counts = PROTECT(Rf_allocMatrix(INTSXP, p, k));
-	SEXP local_nobs = PROTECT(Rf_allocMatrix(INTSXP, p, k));
+	SEXP bucket = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
 			compute(
 				find_buckets{
 					r_mat<int>(local_counts),
-					r_mat<int>(local_nobs),
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<int,int>(x, offset),
 					r_vec<int>(breaks),
@@ -84,7 +81,6 @@ SEXP do_partition_by_breaks(
 			compute(
 				find_buckets{
 					r_mat<int>(local_counts),
-					r_mat<int>(local_nobs),
 					r_vecs_pack<int,int>(bucket, offset),
 					r_vecs_pack<double,int>(x, offset),
 					r_vec<double>(breaks),
@@ -97,10 +93,8 @@ SEXP do_partition_by_breaks(
 	process_bucket_counts(
 		r_vec<int>(out_offset),
 		r_vec<int>(out_counts),
-		r_vec<int>(out_nobs),
 		r_mat<int>(local_offset),
-		r_mat<int>(local_counts),
-		r_mat<int>(local_nobs));
+		r_mat<int>(local_counts));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
@@ -127,30 +121,28 @@ SEXP do_partition_by_breaks(
 			Rf_error("'x' must be integer or double");
 	}
 	add1(r_vec<int>(index));
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 10));
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 9));
 	SET_VECTOR_ELT(out, 0, index);
 	SET_VECTOR_ELT(out, 1, xout);
 	SET_VECTOR_ELT(out, 2, out_offset);
 	SET_VECTOR_ELT(out, 3, out_counts);
-	SET_VECTOR_ELT(out, 4, out_nobs);
-	SET_VECTOR_ELT(out, 5, bucket);
-	SET_VECTOR_ELT(out, 6, local_offset);
-	SET_VECTOR_ELT(out, 7, local_counts);
-	SET_VECTOR_ELT(out, 8, local_nobs);
-	SET_VECTOR_ELT(out, 9, breaks);
-	SEXP names = PROTECT(Rf_allocVector(STRSXP, 10));
+	SET_VECTOR_ELT(out, 4, local_offset);
+	SET_VECTOR_ELT(out, 5, local_counts);
+	SET_VECTOR_ELT(out, 6, bucket);
+	SET_VECTOR_ELT(out, 7, breaks);
+	SET_VECTOR_ELT(out, 8, Rf_ScalarInteger(INTEGER_ELT(out_offset, k - 1)));
+	SEXP names = PROTECT(Rf_allocVector(STRSXP, 9));
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
 	SET_STRING_ELT(names, 1, Rf_mkChar("x"));
 	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
 	SET_STRING_ELT(names, 3, Rf_mkChar("counts"));
-	SET_STRING_ELT(names, 4, Rf_mkChar("nobs"));
-	SET_STRING_ELT(names, 5, Rf_mkChar("bucket"));
-	SET_STRING_ELT(names, 6, Rf_mkChar("local_offset"));
-	SET_STRING_ELT(names, 7, Rf_mkChar("local_counts"));
-	SET_STRING_ELT(names, 8, Rf_mkChar("local_nobs"));
-	SET_STRING_ELT(names, 9, Rf_mkChar("breaks"));
+	SET_STRING_ELT(names, 4, Rf_mkChar("local_offset"));
+	SET_STRING_ELT(names, 5, Rf_mkChar("local_counts"));
+	SET_STRING_ELT(names, 6, Rf_mkChar("bucket"));
+	SET_STRING_ELT(names, 7, Rf_mkChar("breaks"));
+	SET_STRING_ELT(names, 8, Rf_mkChar("nobs"));
 	Rf_setAttrib(out, R_NamesSymbol, names);
-	UNPROTECT(11);
+	UNPROTECT(9);
 	return out;
 }
 
@@ -167,23 +159,18 @@ SEXP do_partition_by_group(
 	SEXP xout = PROTECT(Rf_allocVector(TYPEOF(x), XLENGTH(x)));
 	SEXP out_offset = PROTECT(Rf_allocVector(INTSXP, k + 1));
 	SEXP out_counts = PROTECT(Rf_allocVector(INTSXP, k));
-	SEXP out_nobs = PROTECT(Rf_allocVector(INTSXP, k));
 	SEXP local_offset = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	SEXP local_counts = PROTECT(Rf_allocMatrix(INTSXP, p, k));
-	SEXP local_nobs = PROTECT(Rf_allocMatrix(INTSXP, p, k));
 	compute(
 		count_buckets{
 			r_mat<int>(local_counts),
-			r_mat<int>(local_nobs),
 			r_vecs_pack<int,int>(group, offset)},
 		Rf_asInteger(num_threads));
 	process_bucket_counts(
 		r_vec<int>(out_offset),
 		r_vec<int>(out_counts),
-		r_vec<int>(out_nobs),
 		r_mat<int>(local_offset),
-		r_mat<int>(local_counts),
-		r_mat<int>(local_nobs));
+		r_mat<int>(local_counts));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
@@ -210,26 +197,22 @@ SEXP do_partition_by_group(
 			Rf_error("'x' must be integer or double");
 	}
 	add1(r_vec<int>(index));
-	SEXP out = PROTECT(Rf_allocVector(VECSXP, 8));
+	SEXP out = PROTECT(Rf_allocVector(VECSXP, 6));
 	SET_VECTOR_ELT(out, 0, index);
 	SET_VECTOR_ELT(out, 1, xout);
 	SET_VECTOR_ELT(out, 2, out_offset);
 	SET_VECTOR_ELT(out, 3, out_counts);
-	SET_VECTOR_ELT(out, 4, out_nobs);
-	SET_VECTOR_ELT(out, 5, local_offset);
-	SET_VECTOR_ELT(out, 6, local_counts);
-	SET_VECTOR_ELT(out, 7, local_nobs);
-	SEXP names = PROTECT(Rf_allocVector(STRSXP, 8));
+	SET_VECTOR_ELT(out, 4, local_offset);
+	SET_VECTOR_ELT(out, 5, local_counts);
+	SEXP names = PROTECT(Rf_allocVector(STRSXP, 6));
 	SET_STRING_ELT(names, 0, Rf_mkChar("index"));
 	SET_STRING_ELT(names, 1, Rf_mkChar("x"));
 	SET_STRING_ELT(names, 2, Rf_mkChar("offset"));
 	SET_STRING_ELT(names, 3, Rf_mkChar("counts"));
-	SET_STRING_ELT(names, 4, Rf_mkChar("nobs"));
-	SET_STRING_ELT(names, 5, Rf_mkChar("local_offset"));
-	SET_STRING_ELT(names, 6, Rf_mkChar("local_counts"));
-	SET_STRING_ELT(names, 7, Rf_mkChar("local_nobs"));
+	SET_STRING_ELT(names, 4, Rf_mkChar("local_offset"));
+	SET_STRING_ELT(names, 5, Rf_mkChar("local_counts"));
 	Rf_setAttrib(out, R_NamesSymbol, names);
-	UNPROTECT(10);
+	UNPROTECT(8);
 	return out;
 }
 
