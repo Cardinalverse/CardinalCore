@@ -144,13 +144,13 @@ qmad <- function(x, center = qmedian(x), constant = 1.4826)
 ## ----------
 
 map_argsort <- function(
-	keys,
-	x = seq_along(keys),
+	x,
+	global = FALSE,
 	sizes = NULL,
 	num.threads = 0L)
 {
-	offset <- resolve_partition(sizes, keys, num.threads)
-	.Call(C_do_keysort, keys, x, offset, num.threads)
+	offset <- resolve_partition(sizes, x, num.threads)
+	.Call(C_do_map_argsort, x, isTRUE(global), offset, num.threads)
 }
 
 argsort <- function(

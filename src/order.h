@@ -534,7 +534,7 @@ void qsort_by_key(Keys keys, V x)
 }
 
 template<Num T, Num Keys, Num Index>
-struct qsorts_by_key
+struct keysorts
 {
 	vecs_pack<Keys,Index> keys; // out
 	vecs_pack<T,Index> x;       // out
@@ -545,6 +545,27 @@ struct qsorts_by_key
 	{
 		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
 			qsort_by_key(keys.get(i), x.get(i));
+	}
+};
+
+template<Num T, Num Index>
+struct argsorts
+{
+	vecs_pack<Index,Index> index; // out
+	vecs_pack<T,Index> x;         // in
+	bool global = false;          // in
+
+	ptrdiff_t ssize() const { return index.ssize(); }
+
+	void operator()(bounds b, task ctx)
+	{
+		for ( ptrdiff_t i = b.start; i < b.stop; ++i )
+		{
+			vec<Index> _index = index.get(i).fill_seq();
+			qsort_index(_index, x.get(i));
+			if ( global )
+				_index += index.offset[i];
+		}
 	}
 };
 

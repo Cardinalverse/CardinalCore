@@ -231,14 +231,14 @@ SEXP do_bucketsort(
 	{
 		case INTSXP:
 			compute(
-				qsorts_by_key{
+				keysorts{
 					r_vecs_pack<int,int>(xout, out_offset),
 					r_vecs_pack<int,int>(index, out_offset)},
 				Rf_asInteger(num_threads));
 			break;
 		case REALSXP:
 			compute(
-				qsorts_by_key{
+				keysorts{
 					r_vecs_pack<double,int>(xout, out_offset),
 					r_vecs_pack<int,int>(index, out_offset)},
 				Rf_asInteger(num_threads));
@@ -347,63 +347,33 @@ SEXP do_qmad(SEXP x, SEXP center, SEXP constant)
 //// Ordering
 //-----------
 
-SEXP do_keysort(SEXP keys, SEXP x, SEXP offset, SEXP num_threads)
+SEXP do_map_argsort(SEXP x, SEXP global, SEXP offset, SEXP num_threads)
 {
-	SEXP kout = PROTECT(Rf_duplicate(keys));
-	SEXP xout = PROTECT(Rf_duplicate(x));
+	SEXP index = PROTECT(Rf_allocVector(INTSXP, XLENGTH(x)));
 	switch(TYPEOF(x))
 	{
 		case INTSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						qsorts_by_key{
-							r_vecs_pack<int,int>(kout, offset),
-							r_vecs_pack<int,int>(xout, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						qsorts_by_key{
-							r_vecs_pack<double,int>(kout, offset),
-							r_vecs_pack<int,int>(xout, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
+			compute(
+				argsorts{
+					r_vecs_pack<int,int>(index, offset),
+					r_vecs_pack<int,int>(x, offset),
+					static_cast<bool>(Rf_asInteger(global))},
+				Rf_asInteger(num_threads));
 			break;
-		}
 		case REALSXP:
-		{
-			switch(TYPEOF(keys))
-			{
-				case INTSXP:
-					compute(
-						qsorts_by_key{
-							r_vecs_pack<int,int>(kout, offset),
-							r_vecs_pack<double,int>(xout, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				case REALSXP:
-					compute(
-						qsorts_by_key{
-							r_vecs_pack<double,int>(kout, offset),
-							r_vecs_pack<double,int>(xout, offset)},
-						Rf_asInteger(num_threads));
-					break;
-				default:
-					Rf_error("'keys' must be integer or double");
-			}
+			compute(
+				argsorts{
+					r_vecs_pack<int,int>(index, offset),
+					r_vecs_pack<double,int>(x, offset),
+					static_cast<bool>(Rf_asInteger(global))},
+				Rf_asInteger(num_threads));
 			break;
-		}
 		default:
 			Rf_error("'x' must be integer or double");
 	}
-	UNPROTECT(2);
-	return xout;
+	add1(r_vec<int>(index));
+	UNPROTECT(1);
+	return index;
 }
 
 //// Extrema
