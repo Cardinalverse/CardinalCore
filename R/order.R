@@ -72,7 +72,7 @@ samplesort <- function(
 	num.threads = 0L)
 {
 	k <- min(splitters, length(x) %/% 8L)
-	breaks <- sort(sample(keys, k))
+	breaks <- sort(sample(x, k))
 	bucketsort(x, breaks, sizes=sizes, num.threads=num.threads)
 }
 
